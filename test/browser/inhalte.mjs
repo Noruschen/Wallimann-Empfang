@@ -170,6 +170,9 @@ const kopf = (seite) => seite.evaluate(() => ({
   zustand.liefert = (z) => antwort(z, { news: [NEWS[2]] });
   await vor(seite, 85000);
   pruefe('kommt statt der Agenda ein einziger Artikel, erscheint er', (await sicht(seite)).text.includes('Dritter Artikel'), JSON.stringify(await sicht(seite)));
+  zustand.liefert = (z) => antwort(z, { news: [{ ...NEWS[2], titel: 'Dritter Artikel, korrigiert' }] });
+  await vor(seite, 85000);
+  pruefe('wird der Titel dieses Artikels korrigiert, erscheint der neue', (await sicht(seite)).text.includes('korrigiert'), JSON.stringify(await sicht(seite)));
   await ctx.close();
 }
 {

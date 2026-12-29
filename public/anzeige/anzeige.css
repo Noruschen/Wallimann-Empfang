@@ -27,6 +27,21 @@
 @font-face { font-family: "Inter"; font-weight: 600; font-style: normal; src: url("/schrift/inter-600.woff") format("woff"); }
 @font-face { font-family: "Inter"; font-weight: 800; font-style: normal; src: url("/schrift/inter-800.woff") format("woff"); }
 
+/* Je ein unsichtbarer Buchstabe pro Schrift: So lädt der Browser alle beim Start und nicht erst mitten im Wechsel */
+.schriften { position: absolute; left: 0; top: 0; width: 1px; height: 1px; overflow: hidden; visibility: hidden; }
+.schriften i { font-style: normal; font-size: 10px; }
+.schriften .n7 { font-family: "Nunito"; font-weight: 700; }
+.schriften .n8 { font-family: "Nunito"; font-weight: 800; }
+.schriften .n9 { font-family: "Nunito"; font-weight: 900; }
+.schriften .f4 { font-family: "Figtree"; font-weight: 400; }
+.schriften .f5 { font-family: "Figtree"; font-weight: 500; }
+.schriften .f6 { font-family: "Figtree"; font-weight: 600; }
+.schriften .f7 { font-family: "Figtree"; font-weight: 700; }
+.schriften .i4 { font-family: "Inter"; font-weight: 400; }
+.schriften .i6 { font-family: "Inter"; font-weight: 600; }
+.schriften .i8 { font-family: "Inter"; font-weight: 800; }
+.schriften .h4 { font-family: "Architects Daughter"; font-weight: 400; }
+
 html, body {
   margin: 0;
   padding: 0;
@@ -742,7 +757,7 @@ body {
 /* Solar-Seite: Aussage, Haus, Tagesverlauf und Karten untereinander */
 .hoch .ansicht.solar { width: 1104px; height: 1742px; }
 .hoch .solarfeld { width: 1080px; height: 1728px; }
-.hoch .solar .haus { left: -76px; top: 444px; width: 1168px; height: 654px; }
+.hoch .solar .haus { left: -76px; top: 438px; width: 1168px; height: 654px; }
 .hoch .himmelfeld { left: 6px; top: 436px; width: 1068px; height: 598px; }
 .hoch .saussage { left: 60px; top: 30px; width: 960px; }
 .hoch .skicker { font-size: 66px; }
@@ -751,7 +766,7 @@ body {
 .hoch .stext { font-size: 116px; margin-top: 20px; }
 .hoch .ssatz { font-size: 48px; margin-top: -8px; }
 .hoch .stext + .ssatz { margin-top: 10px; }
-.hoch .solar .verlauf { left: 55px; top: 1070px; width: 970px; height: 260px; }
+.hoch .solar .verlauf { left: 55px; top: 1078px; width: 970px; height: 260px; }
 .hoch .solar .verlauf text { font-size: 28px; }
 .hoch .solar .verlauf .titel2 { font-size: 31px; }
 .hoch .schild { font-size: 36px; }

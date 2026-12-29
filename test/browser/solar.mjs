@@ -52,7 +52,7 @@ async function solarSeite(stunde, minute, zusatz = {}, optionen = {}) {
     const r = (e) => { const b = e.getBoundingClientRect(); return { l: b.left, t: b.top, r: b.right, b: b.bottom }; };
     return {
       kopf: document.getElementById('rahmen').className, logo: window.getComputedStyle(document.querySelector('.logo')).opacity,
-      haus: v.querySelector('.haus').naturalWidth, rot: v.querySelectorAll('.himmel circle[fill="#d10a11"]').length,
+      haus: v.querySelector('.haus').naturalWidth, rot: v.querySelectorAll('.himmel g circle[fill="#d10a11"]').length,
       kurve: v.querySelectorAll('.verlauf circle').length, karten: v.querySelectorAll('.skarte').length,
       felder: Array.from(v.querySelectorAll('.skicker, .swert, .ssatz, .schild, .skarte, .verlauf, .squelle')).map(r),
       uebervoll: Array.from(v.querySelectorAll('.skarte')).filter((k) => r(k.querySelector('.szahl')).r > r(k).r - 20 || r(k.querySelector('.slabel')).r > r(k).r - 20).length,
@@ -78,6 +78,26 @@ async function solarSeite(stunde, minute, zusatz = {}, optionen = {}) {
   pruefe('Solar hochkant: Karten zwei mal zwei, alles liegt auf dem Bildschirm',
     karten.length === 4 && karten[0].t === karten[1].t && karten[2].t > karten[0].b && karten[2].t === karten[3].t
     && m.every((f) => f.l >= 0 && f.t >= 190 && f.r <= 1080 && f.b <= 1920) && m.find((f) => f.n.includes('verlauf')).b <= karten[0].t, JSON.stringify(m));
+  await ctx.close();
+}
+// Der Sonnenbogen: rote Punkte bis zur Sonne, danach graue. Beim Wetterschild fehlen sie, einzelne Reste auch.
+for (const [name, stunde, minute, form] of [['quer am Morgen', 10, 0, {}], ['quer am Nachmittag', 14, 20, {}], ['hochkant am Nachmittag', 13, 20, { breite: 1080, hoehe: 1920 }]]) {
+  const { ctx, seite } = await solarSeite(stunde, minute, {}, form);
+  const m = await seite.evaluate(() => {
+    const v = document.querySelector('.ebene.sichtbar');
+    const s = v.querySelector('.schild').getBoundingClientRect();
+    const sonne = v.querySelector('.himmel g circle[fill="#d10a11"]').getBoundingClientRect();
+    const x = (sonne.left + sonne.right) / 2;
+    const punkte = [...v.querySelectorAll('.bogenpunkt')].map((p) => ({ da: p.getAttribute('visibility') !== 'hidden', rot: p.getAttribute('fill') === '#d10a11', r: p.getBoundingClientRect() }));
+    const da = punkte.filter((p) => p.da);
+    return {
+      gruppen: punkte.map((p) => (p.da ? 'x' : ' ')).join('').trim().split(/ +/).map((g) => g.length),
+      amSchild: da.filter((p) => p.r.right > s.left - 4 && p.r.left < s.right + 4 && p.r.bottom > s.top - 4 && p.r.top < s.bottom + 4).length,
+      falsch: da.filter((p) => p.rot !== (p.r.left + p.r.right) / 2 < x).length,
+    };
+  });
+  pruefe('Sonnenbogen ' + name + ': kein Punkt am Wetterschild, keine einzelnen Reste, rot nur bis zur Sonne',
+    m.gruppen.length >= 2 && m.gruppen.every((g) => g >= 3) && m.amSchild === 0 && m.falsch === 0, JSON.stringify(m));
   await ctx.close();
 }
 {

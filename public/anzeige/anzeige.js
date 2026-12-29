@@ -334,6 +334,8 @@
     return [156 + t * 918, 262 - Math.sin(Math.PI * t) * 154];
   }
 
+  function weite(a, b) { return Math.sqrt((a[0] - b[0]) * (a[0] - b[0]) + (a[1] - b[1]) * (a[1] - b[1])); }
+
   // Wetter als kleine Zeichnung, Mittelpunkt bei 0/0. Die Wolke deckt einen Teil der Sonne zu.
   var WOLKE = 'M-62 40 C-94 42 -102 6 -73 -4 C-78 -38 -35 -53 -12 -33 C2 -64 53 -61 61 -25 C95 -29 106 36 65 40 Z';
 
@@ -390,21 +392,21 @@
     var tag = jetzt >= auf && jetzt < unter;
     var t = Math.min(1, Math.max(0, (jetzt - auf) / (unter - auf)));
     var art = s.wetter && s.wetter.art;
-    var i, p, d = '', weg = '';
-    for (i = 0; i <= 60; i++) {
-      p = sonnenbogen(i / 60);
-      var stueck = (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1);
-      d += stueck;
-      if (tag && i / 60 <= t) { weg += stueck; }
-    }
+    var i, p, letzter = null;
+    var mitte = sonnenbogen(tag ? t : 0.5);
     var h = '<svg class="himmel" viewBox="0 0 1232 690" xmlns="http://www.w3.org/2000/svg">';
-    h += '<path d="' + d + '" fill="none" stroke="' + STIFT + '" stroke-width="5" stroke-linecap="round" stroke-dasharray="1 17" opacity="0.55"/>';
+    // Der Bogen besteht aus einzelnen Punkten: rot bis zur Sonne, danach grau. Rund um die Sonne fehlen sie,
+    // und beim Wetterschild lässt setzeSchild() sie weg.
+    for (i = 0; i <= 1200; i++) {
+      p = sonnenbogen(i / 1200);
+      if (letzter && weite(p, letzter) < 18) { continue; }
+      letzter = p;
+      var schon = tag && i / 1200 <= t;
+      h += '<circle class="bogenpunkt" cx="' + p[0].toFixed(1) + '" cy="' + p[1].toFixed(1) + '" r="' + (schon ? 4.4 : 2.8) + '" fill="' + (schon ? ROT : STIFT) + '"'
+        + (schon ? '' : ' opacity="0.55"') + (weite(p, mitte) < (tag ? 112 : 88) ? ' visibility="hidden"' : '') + '/>';
+    }
     if (tag) {
-      p = sonnenbogen(t);
-      if (weg) {
-        h += '<path d="' + weg + 'L' + p[0].toFixed(1) + ' ' + p[1].toFixed(1) + '" fill="none" stroke="' + PAPIER + '" stroke-width="9"/>';
-        h += '<path d="' + weg + 'L' + p[0].toFixed(1) + ' ' + p[1].toFixed(1) + '" fill="none" stroke="' + ROT + '" stroke-width="8" stroke-linecap="round" stroke-dasharray="1 17"/>';
-      }
+      p = mitte;
       h += '<g transform="translate(' + p[0].toFixed(1) + ' ' + p[1].toFixed(1) + ')">';
       h += '<circle r="104" fill="' + PAPIER + '"/>';
       var strahlen = '';
@@ -418,7 +420,7 @@
       h += linie(strahlen, 7, ROT) + '<circle r="60" fill="' + ROT + '"/>';
       h += wetterZeichnung(art) + '</g>';
     } else {
-      p = sonnenbogen(0.5);
+      p = mitte;
       h += '<g transform="translate(' + p[0] + ' ' + p[1] + ')"><circle r="80" fill="' + PAPIER + '"/>';
       h += '<path d="M24 -56 A60 60 0 1 0 56 24 A46 46 0 1 1 24 -56 Z" fill="#ffffff" stroke="' + STIFT + '" stroke-width="6" stroke-linejoin="round"/>';
       if (art !== 'nebel') { h += linie('M-46 16 L-30 -30 M-38 32 L-14 -36 M-24 44 L-6 4 M-8 52 L2 30', 3); }
@@ -538,6 +540,20 @@
     var abstand = 140 * f;
     schild.style.top = Math.round(schild.getAttribute('data-y') * f - schild.offsetHeight / 2) + 'px';
     schild.style.left = Math.round(schild.className.indexOf('rechts') >= 0 ? x + abstand : x - abstand + 26 * f - schild.offsetWidth) + 'px';
+    // Punkte des Sonnenbogens hinter dem Schild oder knapp daneben verschwinden, ebenso einzelne Punkte,
+    // die zwischen Schild und Sonne übrig bleiben
+    var links = schild.offsetLeft / f - 16, rechts = links + schild.offsetWidth / f + 32;
+    var oben = schild.offsetTop / f - 14, unten = oben + schild.offsetHeight / f + 28;
+    var punkte = ebene.querySelectorAll('.bogenpunkt');
+    var i, j;
+    for (i = 0; i < punkte.length; i++) {
+      var cx = +punkte[i].getAttribute('cx'), cy = +punkte[i].getAttribute('cy');
+      if (cx > links && cx < rechts && cy > oben && cy < unten) { punkte[i].setAttribute('visibility', 'hidden'); }
+    }
+    for (i = 0; i < punkte.length; i = j + 1) {
+      for (j = i; j < punkte.length && punkte[j].getAttribute('visibility') !== 'hidden'; j++) { /* Gruppe sichtbarer Punkte */ }
+      if (i > 0 && j < punkte.length && j - i < 3) { while (i < j) { punkte[i++].setAttribute('visibility', 'hidden'); } }
+    }
   }
 
   function htmlStandard() {
@@ -845,8 +861,8 @@
         }
       }
       // Reihenfolge: zwei News, die Agenda, zwei News, der Solarstrom, zwei News, die Agenda und so weiter.
-      // Fallen Agenda und Solarstrom auf dieselbe Stelle, kommt der Solarstrom. So folgen nie zwei
-      // solche Seiten direkt aufeinander.
+      // Fallen Agenda und Solarstrom auf dieselbe Stelle, kommt der Solarstrom. So folgen bei genug News
+      // nie zwei solche Seiten direkt aufeinander.
       for (i = 0; i < news.length; i++) {
         liste.push({ art: 'news', id: 'n' + news[i].id + (news[i].bild ? 'b' : ''), daten: news[i] });
         if (solar && (i + 1) % nach === 0) {
@@ -870,6 +886,9 @@
     for (var i = 0; i < liste.length; i++) { s.push(liste[i].id); }
     return s.join(',');
   }
+
+  // Was auf einer einzigen Seite steht, zum Vergleichen
+  function inhaltVon(liste) { return liste.length === 1 && liste[0].daten ? JSON.stringify(liste[0].daten) : ''; }
 
   function zeigeFolie() {
     var f = folien[position];
@@ -932,12 +951,12 @@
 
     // Beim Wechsel immer die neuste Liste übernehmen, auch wenn dieselben Seiten darin stehen:
     // Nur so zeigt die Solar-Seite die Werte von jetzt. An derselben Stelle geht es weiter.
-    var geaendert = neu !== folienSchluessel;
+    var geaendert = neu !== folienSchluessel || inhaltVon(plan.liste) !== inhaltVon(folien);
     folien = plan.liste;
     folienSchluessel = neu;
     if (folien.length <= 1) {
-      // Eine einzige Seite bleibt stehen. Neu gezeichnet wird sie, wenn die Liste sich geändert hat,
-      // und die Solar-Seite immer, damit ihre Werte stimmen.
+      // Eine einzige Seite bleibt stehen. Neu gezeichnet wird sie, wenn die Liste oder ihr Inhalt sich
+      // geändert hat, und die Solar-Seite immer, damit ihre Werte stimmen.
       position = 0;
       if (geaendert || (folien[0] && folien[0].art === 'solar')) { zeigeFolie(); }
       else { naechsterWechsel = laufzeit() + 5000; }
