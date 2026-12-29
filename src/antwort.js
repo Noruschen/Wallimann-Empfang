@@ -73,7 +73,8 @@ function solarwebWerte(s, jetzt) {
     leistungKw: s.jetzt.online ? zahlOderNull(s.jetzt.leistungKw) : null,
     // Produktion von gestern Abend hiesse am Morgen fälschlich «Heute»: nur Zahlen vom selben Tag
     ...(gleicherTag(p) ? { heuteKwh: p.heuteKwh, monatKwh: p.monatKwh, jahrKwh: p.jahrKwh, gesamtKwh: p.gesamtKwh } : {}),
-    verlauf: gleicherTag(v) && Array.isArray(v.punkte) ? v.punkte.map(([ms, kw]) => [ms, kw]) : [],
+    // Nur eigene Messungen: Sie haben drei Werte, siehe ergaenzeVerlauf
+    verlauf: gleicherTag(v) && Array.isArray(v.punkte) ? v.punkte.filter((p) => p.length === 3).map(([ms, kw]) => [ms, kw]) : [],
     wetter: w ? { grad: zahlOderNull(w.grad), art: w.art ?? null, text: w.text ?? null } : null,
     herkunft: 'Fronius Solar.web',
   };

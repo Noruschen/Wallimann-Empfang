@@ -3,7 +3,6 @@
 // Die Uhr und die Zeitzone des Geräts haben keinen Einfluss.
 
 const ZONE = 'Europe/Zurich';
-const MINUTE_MS = 60_000;
 const TAG_MS = 86_400_000;
 
 const teileFormat = new Intl.DateTimeFormat('en-US', {
@@ -17,22 +16,6 @@ const teileFormat = new Intl.DateTimeFormat('en-US', {
   second: 'numeric',
 });
 
-const WOCHENTAGE = [
-  'Montag',
-  'Dienstag',
-  'Mittwoch',
-  'Donnerstag',
-  'Freitag',
-  'Samstag',
-  'Sonntag',
-];
-
-export const STANDARD_EINSTELLUNGEN = {
-  vorlaufMin: 30,
-  nachlaufMin: 15,
-  betriebszeiten: { tage: [1, 2, 3, 4, 5], von: '06:30', bis: '18:00' },
-};
-
 // Nimmt Date oder ISO-String entgegen und liefert ein gültiges Date.
 function alsDate(wert) {
   const d = wert instanceof Date ? wert : new Date(wert);
@@ -40,19 +23,6 @@ function alsDate(wert) {
     throw new RangeError('Ungültiger Zeitpunkt: ' + String(wert));
   }
   return d;
-}
-
-// Ergänzt fehlende Einstellungen mit den Standardwerten.
-function mitStandard(einstellungen) {
-  const e = einstellungen ?? {};
-  return {
-    vorlaufMin: e.vorlaufMin ?? STANDARD_EINSTELLUNGEN.vorlaufMin,
-    nachlaufMin: e.nachlaufMin ?? STANDARD_EINSTELLUNGEN.nachlaufMin,
-    betriebszeiten: {
-      ...STANDARD_EINSTELLUNGEN.betriebszeiten,
-      ...(e.betriebszeiten ?? {}),
-    },
-  };
 }
 
 /**
@@ -102,31 +72,6 @@ export function zuerichZuUtc(jahr, monat, tag, stunde = 0, minute = 0) {
   return new Date(wand - vor);
 }
 
-/**
- * Ist die Begrüssung für diesen Besuch aktiv?
- * Fenster: start minus vorlaufMin (einschliesslich) bis start plus nachlaufMin (ausschliesslich).
- */
-export function begruessungAktiv(besuch, jetzt, einstellungen) {
-  const e = mitStandard(einstellungen);
-  const start = alsDate(besuch.start).getTime();
-  const j = alsDate(jetzt).getTime();
-  return j >= start - e.vorlaufMin * MINUTE_MS && j < start + e.nachlaufMin * MINUTE_MS;
-}
-
-/**
- * Aktive Besuche, sortiert nach Start, bei gleichem Start nach Firma.
- */
-export function aktiveBesuche(besuche, jetzt, einstellungen) {
-  return besuche
-    .filter((b) => begruessungAktiv(b, jetzt, einstellungen))
-    .sort((a, b) => {
-      const diff = alsDate(a.start).getTime() - alsDate(b.start).getTime();
-      if (diff !== 0) return diff;
-      return String(a.firma ?? '').localeCompare(String(b.firma ?? ''), 'de');
-    });
-}
-
-// «HH:MM» in Minuten seit Mitternacht.
 function minutenVonUhrzeit(text) {
   const [h, m] = String(text).split(':').map(Number);
   return h * 60 + m;
@@ -136,34 +81,11 @@ function minutenVonUhrzeit(text) {
  * Liegt der Zeitpunkt in der Betriebszeit (Zürcher Ortszeit)?
  * von einschliesslich, bis ausschliesslich, nur an den Wochentagen in tage.
  */
-export function inBetriebszeit(jetzt, einstellungen) {
-  const { betriebszeiten } = mitStandard(einstellungen);
+export function inBetriebszeit(jetzt, { tage, von, bis }) {
   const t = zuerichTeile(jetzt);
-  if (!betriebszeiten.tage.includes(t.wochentag)) return false;
+  if (!tage.includes(t.wochentag)) return false;
   const minuten = t.stunde * 60 + t.minute;
-  return (
-    minuten >= minutenVonUhrzeit(betriebszeiten.von) &&
-    minuten < minutenVonUhrzeit(betriebszeiten.bis)
-  );
-}
-
-/**
- * 'begruessung' hat Vorrang (auch ausserhalb der Betriebszeit),
- * sonst 'inhalt' in der Betriebszeit, sonst 'schwarz'.
- */
-export function anzeigeModus(besuche, jetzt, einstellungen) {
-  if (aktiveBesuche(besuche, jetzt, einstellungen).length > 0) return 'begruessung';
-  return inBetriebszeit(jetzt, einstellungen) ? 'inhalt' : 'schwarz';
-}
-
-/**
- * Ist der Zürcher Kalendertag des Terminbeginns vor dem heutigen Zürcher Kalendertag?
- */
-export function istAbgelaufen(besuch, jetzt) {
-  const a = zuerichTeile(besuch.start);
-  const h = zuerichTeile(jetzt);
-  const schluessel = (t) => t.jahr * 10000 + t.monat * 100 + t.tag;
-  return schluessel(a) < schluessel(h);
+  return minuten >= minutenVonUhrzeit(von) && minuten < minutenVonUhrzeit(bis);
 }
 
 const zweistellig = (n) => String(n).padStart(2, '0');
@@ -178,9 +100,4 @@ export function formatDatum(datum) {
 export function formatZeit(datum) {
   const t = zuerichTeile(datum);
   return `${zweistellig(t.stunde)}:${zweistellig(t.minute)}`;
-}
-
-/** 'Mittwoch' in Zürcher Zeit. */
-export function wochentagName(datum) {
-  return WOCHENTAGE[zuerichTeile(datum).wochentag - 1];
 }

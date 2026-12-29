@@ -451,7 +451,3 @@ export async function holeNews({
   if (filter) artikel = filtereNews(artikel, filter);
   return artikel.slice(0, max);
 }
-
-export function bildDarstellung(breite, hoehe, zielBreite = 1920) {
-  return Number.isFinite(breite) && breite >= zielBreite * 0.6 ? 'gross' : 'klein';
-}

@@ -65,8 +65,15 @@ export const mitAgenda = (z, zusatz = {}) => {
 
 export const besuch = (zeit, firma, name = null) => ({ von: zeit - 10 * MIN, bis: zeit + 30 * MIN, firma, name });
 
-export async function neueSeite(browser, { zeit = START, liefert, mitSchluessel = true, breite = 1920, hoehe = 1080 } = {}) {
+// Mit «beiBild» gibt es zu jeder Adresse /newsbild/… ein kleines Bild, und die Funktion erfährt, welches geholt wurde.
+export async function neueSeite(browser, { zeit = START, liefert, mitSchluessel = true, breite = 1920, hoehe = 1080, beiBild } = {}) {
   const ctx = await browser.newContext({ viewport: { width: breite, height: hoehe } });
+  if (beiBild) {
+    await ctx.route('**/newsbild/*', (route) => {
+      beiBild(route.request().url().split('/').pop());
+      return route.fulfill({ contentType: 'image/png', headers: { 'Cache-Control': 'public, max-age=604800, immutable' }, body: Buffer.from(BILD.split(',')[1], 'base64') });
+    });
+  }
   const seite = await ctx.newPage();
   const fehler = [];
   seite.on('pageerror', (e) => fehler.push(String(e)));

@@ -8,7 +8,6 @@ import {
   leseFeed,
   filtereNews,
   holeNews,
-  bildDarstellung,
 } from '../src/lib/news.js';
 
 const lade = (name) => readFileSync(new URL(`./fixtures/${name}`, import.meta.url), 'utf8');
@@ -162,15 +161,6 @@ test('holeNews wirft, wenn der Abruf selbst scheitert', async () => {
     throw new Error('Netz weg');
   };
   await assert.rejects(holeNews({ abruf }), /nicht geladen.*Netz weg/);
-});
-
-test('bildDarstellung: 721 klein, 1920 gross, unbekannt klein', () => {
-  assert.equal(bildDarstellung(721, 554), 'klein');
-  assert.equal(bildDarstellung(1920, 1080), 'gross');
-  assert.equal(bildDarstellung(1152, 700), 'gross');
-  assert.equal(bildDarstellung(1151, 700), 'klein');
-  assert.equal(bildDarstellung(undefined, undefined), 'klein');
-  assert.equal(bildDarstellung(null), 'klein');
 });
 
 test('Laufzeit von leseStartseite (Mittel aus 50 Läufen)', () => {

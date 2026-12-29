@@ -151,11 +151,7 @@ export function pruefeEinstellungen(roh) {
   };
 }
 
-// Form, wie sie die Zeitlogik in src/lib/zeit.js erwartet
-export function fuerZeitlogik(e) {
-  return {
-    vorlaufMin: e.vorlaufMin,
-    nachlaufMin: e.nachlaufMin,
-    betriebszeiten: { tage: e.betriebTage, von: e.betriebVon, bis: e.betriebBis },
-  };
+// Form, wie sie inBetriebszeit in src/lib/zeit.js erwartet
+export function betriebszeiten(e) {
+  return { tage: e.betriebTage, von: e.betriebVon, bis: e.betriebBis };
 }

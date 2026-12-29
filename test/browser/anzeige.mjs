@@ -159,5 +159,23 @@ teile.push(async () => {
   await ctx.close();
 });
 
+teile.push(async () => {
+  // Hochkant ist wenig Platz: Ein langes Wort im Firmennamen wird kleiner, aber nicht mitten drin getrennt
+  const { ctx, seite } = await neueSeite(browser, { breite: 1080, hoehe: 1920, liefert: (z) => antwort(z, { begruessungen: [besuch(z, 'Einwohnergemeindeverwaltung Beromünster', 'Frau Anna Beispiel')] }) });
+  const m = await seite.evaluate(() => {
+    const f = document.querySelector('.ebene.sichtbar .firma');
+    const bereich = document.createRange();
+    const hoehe = (stelle) => {
+      bereich.setStart(f.firstChild, stelle);
+      bereich.setEnd(f.firstChild, stelle + 1);
+      return Math.round(bereich.getBoundingClientRect().top);
+    };
+    const wort = f.firstChild.nodeValue.indexOf(' ');
+    return { erster: hoehe(0), letzter: hoehe(wort - 1), zweites: hoehe(wort + 1), rechts: Math.round(f.getBoundingClientRect().right), schrift: parseInt(window.getComputedStyle(f).fontSize, 10) };
+  });
+  pruefe('Begrüssung hochkant: Ein langes Wort im Firmennamen steht auf einer Zeile', m.erster === m.letzter && m.zweites > m.erster && m.rechts <= 1080 - 60 && m.schrift >= 56, JSON.stringify(m));
+  await ctx.close();
+});
+
 await gleichzeitig(teile);
 await ende(browser);

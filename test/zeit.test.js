@@ -3,16 +3,11 @@ import assert from 'node:assert/strict';
 import {
   zuerichTeile,
   zuerichZuUtc,
-  STANDARD_EINSTELLUNGEN,
-  begruessungAktiv,
-  aktiveBesuche,
   inBetriebszeit,
-  anzeigeModus,
-  istAbgelaufen,
   formatDatum,
   formatZeit,
-  wochentagName,
 } from '../src/lib/zeit.js';
+import { begruessungenFuerAnzeige } from '../src/antwort.js';
 
 const iso = (d) => d.toISOString();
 
@@ -42,80 +37,46 @@ test('zuerichTeile: Mitternacht ist Stunde 0, nicht 24', () => {
   assert.equal(t.tag, 12);
 });
 
-test('Begrüssung: 31 Minuten vorher nein', () => {
-  assert.equal(begruessungAktiv({ start: START }, vorher(31)), false);
+// Was die Anzeige zu einem Besuch bekommt. Sie zeigt ihn von «von» (einschliesslich) bis «bis» (ausschliesslich).
+const UEBLICH = { vorlaufMin: 30, nachlaufMin: 15 };
+const fenster = (jetzt, e = UEBLICH, start = START) =>
+  begruessungenFuerAnzeige([{ firma: 'Muster AG', start: Date.parse(start) }], jetzt.getTime(), e);
+
+test('Begrüssung: 30 Minuten vor bis 15 Minuten nach dem Beginn', () => {
+  assert.deepEqual(fenster(vorher(10)), [
+    { von: vorher(30).getTime(), bis: nachher(15).getTime(), firma: 'Muster AG', name: null },
+  ]);
 });
 
-test('Begrüssung: 30 Minuten vorher ja (Beginn einschliesslich)', () => {
-  assert.equal(begruessungAktiv({ start: START }, vorher(30)), true);
+test('Begrüssung: Der Name geht erst 3 Minuten vor dem Fenster an die Anzeige', () => {
+  assert.deepEqual(fenster(vorher(33, 1)), []);
+  assert.equal(fenster(vorher(33)).length, 1);
 });
 
-test('Begrüssung: 29 Minuten vorher ja', () => {
-  assert.equal(begruessungAktiv({ start: START }, vorher(29)), true);
+test('Begrüssung: Mit dem Ende des Fensters ist der Name sofort weg', () => {
+  assert.equal(fenster(nachher(14, 59)).length, 1);
+  assert.deepEqual(fenster(nachher(15)), []);
 });
 
-test('Begrüssung: 14 Minuten 59 Sekunden nach Beginn ja', () => {
-  assert.equal(begruessungAktiv({ start: START }, nachher(14, 59)), true);
+test('Begrüssung: eigene Werte für Vorlauf und Nachlauf', () => {
+  const kurz = { vorlaufMin: 10, nachlaufMin: 5 };
+  assert.deepEqual(fenster(vorher(14), kurz), []);
+  assert.equal(fenster(vorher(13), kurz)[0].von, vorher(10).getTime());
+  assert.equal(fenster(nachher(4, 59), kurz)[0].bis, nachher(5).getTime());
+  assert.deepEqual(fenster(nachher(5), kurz), []);
+  const lang = { vorlaufMin: 60, nachlaufMin: 45 };
+  assert.equal(fenster(vorher(60), lang)[0].von, vorher(60).getTime());
+  assert.equal(fenster(nachher(44, 59), lang)[0].bis, nachher(45).getTime());
 });
 
-test('Begrüssung: genau 15 Minuten nach Beginn nein (Ende ausschliesslich)', () => {
-  assert.equal(begruessungAktiv({ start: START }, nachher(15)), false);
-});
-
-test('Begrüssung: Start als Date-Objekt und als ISO-String gleichwertig', () => {
-  assert.equal(begruessungAktiv({ start: new Date(START) }, vorher(30)), true);
-  assert.equal(begruessungAktiv({ start: START }, vorher(30).toISOString()), true);
-});
-
-test('Begrüssung: eigene Werte für vorlaufMin und nachlaufMin', () => {
-  const e = { vorlaufMin: 10, nachlaufMin: 5 };
-  const b = { start: START };
-  assert.equal(begruessungAktiv(b, vorher(11), e), false);
-  assert.equal(begruessungAktiv(b, vorher(10), e), true);
-  assert.equal(begruessungAktiv(b, nachher(4, 59), e), true);
-  assert.equal(begruessungAktiv(b, nachher(5), e), false);
-  // Mit den Standardwerten wäre 20 Minuten nachher ebenfalls nein, 12 Minuten vorher ja
-  assert.equal(begruessungAktiv(b, vorher(12)), true);
-  assert.equal(begruessungAktiv(b, vorher(12), e), false);
-});
-
-test('Begrüssung: eigene Werte mit grösserem Fenster', () => {
-  const e = { vorlaufMin: 60, nachlaufMin: 45 };
-  assert.equal(begruessungAktiv({ start: START }, vorher(60), e), true);
-  assert.equal(begruessungAktiv({ start: START }, vorher(61), e), false);
-  assert.equal(begruessungAktiv({ start: START }, nachher(44, 59), e), true);
-  assert.equal(begruessungAktiv({ start: START }, nachher(45), e), false);
-});
-
-test('Standardeinstellungen haben die vorgegebenen Werte', () => {
-  assert.deepEqual(STANDARD_EINSTELLUNGEN, {
-    vorlaufMin: 30,
-    nachlaufMin: 15,
-    betriebszeiten: { tage: [1, 2, 3, 4, 5], von: '06:30', bis: '18:00' },
-  });
-});
-
-test('aktiveBesuche: zwei Besuche gleichzeitig, sortiert nach Firma bei gleichem Start', () => {
+test('Begrüssung: nur die Besuche, die jetzt dran sind', () => {
   const besuche = [
-    { firma: 'Zeta AG', start: START },
-    { firma: 'Alpha GmbH', start: START },
-    { firma: 'Spät AG', start: '2026-11-11T20:00:00Z' },
+    { firma: 'Zeta AG', name: 'Frau Anna Beispiel', start: Date.parse(START) },
+    { firma: 'Alpha GmbH', start: Date.parse(START) },
+    { firma: 'Spät AG', start: Date.parse('2026-11-11T20:00:00Z') },
   ];
-  const aktiv = aktiveBesuche(besuche, vorher(10));
-  assert.deepEqual(aktiv.map((b) => b.firma), ['Alpha GmbH', 'Zeta AG']);
-});
-
-test('aktiveBesuche: sortiert nach Start vor Firma', () => {
-  const besuche = [
-    { firma: 'Alpha GmbH', start: '2026-11-11T13:40:00Z' },
-    { firma: 'Zeta AG', start: START },
-  ];
-  const aktiv = aktiveBesuche(besuche, vorher(5));
-  assert.deepEqual(aktiv.map((b) => b.firma), ['Zeta AG', 'Alpha GmbH']);
-});
-
-test('aktiveBesuche: leere Liste, wenn keiner aktiv', () => {
-  assert.deepEqual(aktiveBesuche([{ firma: 'X', start: START }], vorher(40)), []);
+  const jetzt = begruessungenFuerAnzeige(besuche, vorher(10).getTime(), UEBLICH);
+  assert.deepEqual(jetzt.map((b) => [b.firma, b.name]), [['Zeta AG', 'Frau Anna Beispiel'], ['Alpha GmbH', null]]);
 });
 
 test('Zeitumstellung Frühling 2026: 08:00 Zürcher Zeit am 28.03., 29.03. und 30.03.', () => {
@@ -174,34 +135,37 @@ test('Rundreise in der Lücke: 02:30 kommt als 03:30 zurück', () => {
 });
 
 test('Begrüssung an der Zeitumstellung: Termin 08:00 am 29.03.2026 beginnt 07:30 Zürcher Zeit', () => {
-  const b = { start: zuerichZuUtc(2026, 3, 29, 8, 0) };
-  assert.equal(begruessungAktiv(b, zuerichZuUtc(2026, 3, 29, 7, 29)), false);
-  assert.equal(begruessungAktiv(b, zuerichZuUtc(2026, 3, 29, 7, 30)), true);
+  const [b] = fenster(zuerichZuUtc(2026, 3, 29, 7, 40), UEBLICH, zuerichZuUtc(2026, 3, 29, 8, 0).toISOString());
+  assert.equal(formatZeit(new Date(b.von)), '07:30');
+  assert.equal(formatZeit(new Date(b.bis)), '08:15');
 });
+
+// Montag bis Freitag, 06:30 bis 18:00
+const WERKTAGS = { tage: [1, 2, 3, 4, 5], von: '06:30', bis: '18:00' };
 
 test('Betriebszeit: Freitag 06:29 nein, 06:30 ja, 17:59 ja, 18:00 nein (Winterzeit)', () => {
   // Freitag, 13.11.2026
-  assert.equal(inBetriebszeit(zuerichZuUtc(2026, 11, 13, 6, 29)), false);
-  assert.equal(inBetriebszeit(zuerichZuUtc(2026, 11, 13, 6, 30)), true);
-  assert.equal(inBetriebszeit(zuerichZuUtc(2026, 11, 13, 17, 59)), true);
-  assert.equal(inBetriebszeit(zuerichZuUtc(2026, 11, 13, 18, 0)), false);
+  assert.equal(inBetriebszeit(zuerichZuUtc(2026, 11, 13, 6, 29), WERKTAGS), false);
+  assert.equal(inBetriebszeit(zuerichZuUtc(2026, 11, 13, 6, 30), WERKTAGS), true);
+  assert.equal(inBetriebszeit(zuerichZuUtc(2026, 11, 13, 17, 59), WERKTAGS), true);
+  assert.equal(inBetriebszeit(zuerichZuUtc(2026, 11, 13, 18, 0), WERKTAGS), false);
 });
 
 test('Betriebszeit: gleiche Grenzen in der Sommerzeit (Freitag, 17.07.2026)', () => {
-  assert.equal(inBetriebszeit('2026-07-17T04:29:00Z'), false); // 06:29
-  assert.equal(inBetriebszeit('2026-07-17T04:30:00Z'), true); // 06:30
-  assert.equal(inBetriebszeit('2026-07-17T15:59:00Z'), true); // 17:59
-  assert.equal(inBetriebszeit('2026-07-17T16:00:00Z'), false); // 18:00
+  assert.equal(inBetriebszeit('2026-07-17T04:29:00Z', WERKTAGS), false); // 06:29
+  assert.equal(inBetriebszeit('2026-07-17T04:30:00Z', WERKTAGS), true); // 06:30
+  assert.equal(inBetriebszeit('2026-07-17T15:59:00Z', WERKTAGS), true); // 17:59
+  assert.equal(inBetriebszeit('2026-07-17T16:00:00Z', WERKTAGS), false); // 18:00
 });
 
 test('Betriebszeit: Samstag und Sonntag nein', () => {
-  assert.equal(inBetriebszeit(zuerichZuUtc(2026, 11, 14, 10, 0)), false); // Samstag
-  assert.equal(inBetriebszeit(zuerichZuUtc(2026, 11, 15, 10, 0)), false); // Sonntag
-  assert.equal(inBetriebszeit(zuerichZuUtc(2026, 11, 16, 10, 0)), true); // Montag
+  assert.equal(inBetriebszeit(zuerichZuUtc(2026, 11, 14, 10, 0), WERKTAGS), false); // Samstag
+  assert.equal(inBetriebszeit(zuerichZuUtc(2026, 11, 15, 10, 0), WERKTAGS), false); // Sonntag
+  assert.equal(inBetriebszeit(zuerichZuUtc(2026, 11, 16, 10, 0), WERKTAGS), true); // Montag
 });
 
 test('Betriebszeit: eigene Einstellungen mit Samstag', () => {
-  const e = { betriebszeiten: { tage: [6], von: '08:00', bis: '12:00' } };
+  const e = { tage: [6], von: '08:00', bis: '12:00' };
   assert.equal(inBetriebszeit(zuerichZuUtc(2026, 11, 14, 10, 0), e), true);
   assert.equal(inBetriebszeit(zuerichZuUtc(2026, 11, 13, 10, 0), e), false);
   assert.equal(inBetriebszeit(zuerichZuUtc(2026, 11, 14, 12, 0), e), false);
@@ -209,64 +173,14 @@ test('Betriebszeit: eigene Einstellungen mit Samstag', () => {
 
 test('Betriebszeit richtet sich nach Zürcher Ortszeit, nicht nach UTC', () => {
   // Freitag 06:30 Zürcher Zeit ist noch Freitag 05:30 UTC; Samstag 00:30 Zürcher Zeit ist Freitag 23:30 UTC
-  assert.equal(inBetriebszeit('2026-11-13T05:30:00Z'), true);
-  assert.equal(inBetriebszeit('2026-11-13T23:30:00Z'), false);
+  assert.equal(inBetriebszeit('2026-11-13T05:30:00Z', WERKTAGS), true);
+  assert.equal(inBetriebszeit('2026-11-13T23:30:00Z', WERKTAGS), false);
 });
 
-test('Anzeigemodus: Inhalt innerhalb der Betriebszeit ohne Besuch', () => {
-  assert.equal(anzeigeModus([], zuerichZuUtc(2026, 11, 11, 10, 0)), 'inhalt');
-});
-
-test('Anzeigemodus: schwarz ausserhalb der Betriebszeit ohne Besuch', () => {
-  assert.equal(anzeigeModus([], zuerichZuUtc(2026, 11, 11, 20, 0)), 'schwarz');
-  assert.equal(anzeigeModus([], zuerichZuUtc(2026, 11, 14, 10, 0)), 'schwarz');
-});
-
-test('Anzeigemodus: Begrüssung hat Vorrang, auch ausserhalb der Betriebszeit', () => {
-  // Samstag, 14.11.2026, 09:00 Termin, Jetzt 08:45
-  const besuche = [{ firma: 'Muster AG', start: zuerichZuUtc(2026, 11, 14, 9, 0) }];
-  assert.equal(inBetriebszeit(zuerichZuUtc(2026, 11, 14, 8, 45)), false);
-  assert.equal(anzeigeModus(besuche, zuerichZuUtc(2026, 11, 14, 8, 45)), 'begruessung');
-  // Termin um 06:45: Fenster beginnt vor der Betriebszeit
-  const frueh = [{ firma: 'Früh AG', start: zuerichZuUtc(2026, 11, 13, 6, 45) }];
-  assert.equal(anzeigeModus(frueh, zuerichZuUtc(2026, 11, 13, 6, 20)), 'begruessung');
-});
-
-test('Anzeigemodus: nach dem Fenster zurück zu Inhalt', () => {
-  const besuche = [{ firma: 'Muster AG', start: START }];
-  assert.equal(anzeigeModus(besuche, nachher(15)), 'inhalt');
-});
-
-test('istAbgelaufen Winter: kurz vor und kurz nach Mitternacht Zürcher Zeit', () => {
-  const b = { start: '2026-11-11T13:30:00Z' }; // 11.11.2026, 14:30
-  assert.equal(istAbgelaufen(b, '2026-11-11T22:59:59Z'), false); // 23:59:59 am 11.11.
-  assert.equal(istAbgelaufen(b, '2026-11-11T23:00:00Z'), true); // 00:00:00 am 12.11.
-  assert.equal(istAbgelaufen(b, '2026-11-11T23:00:01Z'), true);
-});
-
-test('istAbgelaufen Sommer: kurz vor und kurz nach Mitternacht Zürcher Zeit', () => {
-  const b = { start: '2026-07-15T12:30:00Z' }; // 15.07.2026, 14:30
-  assert.equal(istAbgelaufen(b, '2026-07-15T21:59:59Z'), false); // 23:59:59 am 15.07.
-  assert.equal(istAbgelaufen(b, '2026-07-15T22:00:00Z'), true); // 00:00:00 am 16.07.
-});
-
-test('istAbgelaufen: Termin am selben Tag oder später ist nicht abgelaufen', () => {
-  const b = { start: new Date('2026-11-11T05:30:00Z') }; // 06:30 am 11.11.
-  assert.equal(istAbgelaufen(b, '2026-11-11T20:00:00Z'), false);
-  assert.equal(istAbgelaufen({ start: '2026-11-20T10:00:00Z' }, '2026-11-11T10:00:00Z'), false);
-});
-
-test('istAbgelaufen: Jahreswechsel', () => {
-  const b = { start: '2026-12-31T10:00:00Z' };
-  assert.equal(istAbgelaufen(b, '2026-12-31T22:59:59Z'), false);
-  assert.equal(istAbgelaufen(b, '2026-12-31T23:00:00Z'), true);
-});
-
-test('Formatierung: Datum, Zeit und Wochentag in Zürcher Zeit', () => {
+test('Formatierung: Datum und Zeit in Zürcher Zeit', () => {
   const d = '2026-11-11T13:30:00Z';
   assert.equal(formatDatum(d), '11.11.2026');
   assert.equal(formatZeit(d), '14:30');
-  assert.equal(wochentagName(d), 'Mittwoch');
 });
 
 test('Formatierung: führende Nullen und Tageswechsel durch Zeitzone', () => {
@@ -275,14 +189,6 @@ test('Formatierung: führende Nullen und Tageswechsel durch Zeitzone', () => {
   // 23:30 UTC am Samstag ist in Zürich bereits Sonntag, 00:30
   assert.equal(formatDatum('2026-11-14T23:30:00Z'), '15.11.2026');
   assert.equal(formatZeit('2026-11-14T23:30:00Z'), '00:30');
-  assert.equal(wochentagName('2026-11-14T23:30:00Z'), 'Sonntag');
-});
-
-test('Formatierung: alle Wochentagsnamen', () => {
-  const erwartet = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'];
-  erwartet.forEach((name, i) => {
-    assert.equal(wochentagName(zuerichZuUtc(2026, 11, 9 + i, 12, 0)), name);
-  });
 });
 
 test('Ungültiger Zeitpunkt wirft einen Fehler', () => {

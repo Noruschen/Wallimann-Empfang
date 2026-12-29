@@ -8,7 +8,7 @@ import { zuerichTeile, zuerichZuUtc, inBetriebszeit } from './lib/zeit.js';
 import {
   leseSolarwebLink, solarwebAdressen, leseJetzt, leseProduktion, leseWetter, ergaenzeVerlauf,
 } from './lib/solarweb.js';
-import { fuerZeitlogik } from './einstellungen.js';
+import { betriebszeiten } from './einstellungen.js';
 import { beispielKalender, beispielSolar } from './beispiel.js';
 import { sha256 } from './schutz.js';
 import { sendeMail } from './mail.js';
@@ -245,7 +245,7 @@ export async function bildSchritt(env, db, abruf = fetch) {
 // selbst fragt die Leistung alle 15 Sekunden ab und die Produktion jede Stunde.
 const SOLARWEB_TAKT_MIN = { jetzt: 3, produktion: 15, wetter: 60 };
 const SOLARWEB_WIEDERHOLEN_MIN = 3;            // nach einem gescheiterten Abruf frühestens so spät nochmals
-const SOLARWEB_VORLAUF_MS = 10 * 60 * 1000;    // schon kurz vor der Betriebszeit holen, damit beim Start Werte da sind
+const SOLARWEB_VORLAUF_MS = 2 * 60 * 60 * 1000; // schon vor der Betriebszeit holen: Im Sommer geht die Sonne um 05:30 auf
 
 export async function solarAktualisieren(env, db, e, zustand, jetzt, abruf = fetch) {
   // 'empfang': Die Werte schickt ein Zusatzgerät im Firmennetz an /api/solar, hier ist nichts zu tun.
@@ -261,7 +261,7 @@ export async function solarAktualisieren(env, db, e, zustand, jetzt, abruf = fet
 async function solarwebAbrufen(env, db, e, zustand, jetzt, abruf) {
   const teil = leseSolarwebLink(env.SOLARWEB_LINK);
   if (!teil) return; // die Statusseite weist darauf hin
-  const z = fuerZeitlogik(e);
+  const z = betriebszeiten(e);
   if (!inBetriebszeit(new Date(jetzt), z) && !inBetriebszeit(new Date(jetzt + SOLARWEB_VORLAUF_MS), z)) return;
 
   const alt = zustand.solar && zustand.solar.quelle === 'solarweb' ? zustand.solar : {};
@@ -310,7 +310,7 @@ export function pruefeSolarWerte(roh, jetzt) {
   const leistungKw = zahl(roh.leistungKw, 0, 100000);
   if (leistungKw === undefined) return null;
   const aus = { zeit: jetzt, leistungKw }; // Es zählt der Zeitpunkt, an dem die Werte hier angekommen sind.
-  const felder = { tagesertragKwh: [0, 1e7], gesamtMwh: [0, 1e7], eigenverbrauchProzent: [0, 100], co2Tonnen: [0, 1e7] };
+  const felder = { tagesertragKwh: [0, 1e7], gesamtMwh: [0, 1e7] };
   for (const [feld, [min, max]] of Object.entries(felder)) {
     const w = zahl(roh[feld], min, max);
     if (w !== undefined) aus[feld] = w;
@@ -340,9 +340,9 @@ export function pruefeAlarme({ jetzt, e, zustand, beispiel = false }) {
     }
   }
   const a = zustand.anzeige;
-  const zeitlogik = fuerZeitlogik(e);
+  const zeiten = betriebszeiten(e);
   if (a && typeof a.zuletzt === 'number' && jetzt - a.zuletzt > ALARM_NACH_MS
-      && inBetriebszeit(new Date(jetzt), zeitlogik) && inBetriebszeit(new Date(jetzt - ALARM_NACH_MS), zeitlogik)) {
+      && inBetriebszeit(new Date(jetzt), zeiten) && inBetriebszeit(new Date(jetzt - ALARM_NACH_MS), zeiten)) {
     stoerungen.anzeige = 'Die Anzeige am Empfang hat seit über einer Stunde keine Daten mehr abgeholt. '
       + 'Bitte prüfen, ob der Fernseher läuft und Internet hat.';
   }

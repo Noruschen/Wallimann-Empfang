@@ -24,6 +24,7 @@
   var VERSCHIEBEN_MS = 4 * 60 * 1000;  // feste Elemente leicht verschieben, gegen Einbrennen
   var BILD_MAX_VERGROESSERN = 2.2;     // Bilder höchstens so stark vergrössern
   var BILD_MIN_SICHTBAR = 0.7;         // füllt das Bild sein Feld, muss mindestens so viel davon sichtbar bleiben
+  var LUECKE_MS = 40 * 60 * 1000;      // fehlen Messungen länger, bleibt der Verlauf der Solaranlage dort offen
   var SPEICHER = 'empfang.';
 
   var STANDARD = {
@@ -39,6 +40,7 @@
 
   var WOCHENTAGE = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
   var MONATE = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
+  var KLEINES_WORT = /^[«"(]?(der|die|das|den|dem|des|ein|eine|einen|einem|einer|eines|und|oder|mit|ohne|für|im|in|ins|am|an|auf|aus|bei|beim|nach|seit|vom|von|vor|zu|zum|zur|über|unter|um|als|wie)$/i;
   var VERSCHIEBUNGEN = [[0, 0], [6, 4], [-6, 4], [-6, -4], [6, -4], [0, 6], [8, 0], [0, -6], [-8, 0]];
 
   // ---------- kleine Helfer ----------
@@ -104,6 +106,8 @@
   var position = -1;
   var naechsterWechsel = 0;
   var standzeitMs = 0;         // so lange steht die laufende Seite
+  var wechselUhr = null;       // löst den Wechsel aus, sobald die Zeitleiste voll ist
+  var vorausBild = null;
   var obenA = true;            // welche Ebene gerade sichtbar ist
   var letzterTakt = laufzeit();
   var verschiebung = 0;
@@ -218,7 +222,7 @@
   function htmlBegruessung(b) {
     var h = '<div class="ansicht begruessung"><div class="mitte">';
     h += '<div class="gruss">Herzlich willkommen</div>';
-    h += '<div class="firma passend" data-min="84">' + text(b.firma) + '</div>';
+    h += '<div class="firma passend" data-min="84" data-wort="52">' + text(b.firma) + '</div>';
     if (b.name) { h += '<div class="besuch">' + text(b.name) + '</div>'; }
     h += '</div>';
     h += '<div class="stoerer"><span>Wir freuen<br>uns auf Sie!</span></div>';
@@ -242,7 +246,7 @@
     if (n.rubrik) { h += '<span class="rubrik">' + text(n.rubrik) + '</span>'; }
     if (meta.length) { h += '<span class="meta">' + meta.join(', ') + '</span>'; }
     h += '</div>';
-    h += '<div class="titel passend" data-min="60" data-max="' + (hochkant ? 560 : 362) + '">' + text(n.titel) + '</div>';
+    h += '<div class="titel passend" data-min="52" data-max="' + (hochkant ? 560 : 362) + '">' + text(String(n.titel || '').replace(/ ([\u2013\u2014-]) /g, '\u00A0$1 ')) + '</div>';
     h += '</div></div>';
     return h;
   }
@@ -430,26 +434,34 @@
   function svgVerlauf(s, jetzt) {
     var auf = s.sonne.auf, unter = s.sonne.unter;
     var breit = hochkant ? 760 : 640, grund = 158;
-    var liste = [[auf, 0]];
-    var i, alle = s.verlauf || [];
-    for (i = 0; i < alle.length; i++) {
-      if (alle[i][0] > auf && alle[i][0] < unter && alle[i][0] <= jetzt) { liste.push(alle[i]); }
-    }
     var laeuft = jetzt > auf && jetzt < unter;
-    if (laeuft && typeof s.leistungKw === 'number') { liste.push([jetzt, s.leistungKw]); }
-    if (jetzt >= unter && liste.length > 1) { liste.push([unter, 0]); }
-    if (liste.length < 2) { return ''; }
-    var spitze = 2;
-    for (i = 0; i < liste.length; i++) { spitze = Math.max(spitze, liste[i][1]); }
+    var spitze = 2, gemessen = 0, stuecke = [];
+    // Fehlen Messungen länger als 40 Minuten, bleibt die Kurve dort offen, statt Werte vorzutäuschen.
+    // Auch bei Sonnenaufgang und Sonnenuntergang steht sie nur dann bei null, wenn gleich daneben gemessen wurde.
+    function setze(ms, kw) {
+      var stueck = stuecke[stuecke.length - 1];
+      if (stueck && ms - stueck[stueck.length - 1][0] <= LUECKE_MS) { stueck.push([ms, kw]); } else { stuecke.push([[ms, kw]]); }
+      spitze = Math.max(spitze, kw);
+    }
+    var i, j, alle = s.verlauf || [];
+    setze(auf, 0);
+    for (i = 0; i < alle.length; i++) {
+      if (alle[i][0] > auf && alle[i][0] < unter && alle[i][0] <= jetzt) { setze(alle[i][0], alle[i][1]); gemessen++; }
+    }
+    if (laeuft && typeof s.leistungKw === 'number') { setze(jetzt, s.leistungKw); gemessen++; }
+    if (!gemessen) { return ''; }
+    if (jetzt >= unter) { setze(unter, 0); }
     function x(ms) { return (6 + (ms - auf) / (unter - auf) * (breit - 12)).toFixed(1); }
     function y(kw) { return (grund - kw / spitze * 102).toFixed(1); } // darüber bleibt Platz für die Beschriftung
-    var kurve = '';
-    for (i = 0; i < liste.length; i++) { kurve += (i ? 'L' : 'M') + x(liste[i][0]) + ' ' + y(liste[i][1]); }
-    var ende = liste[liste.length - 1];
     var h = '<svg class="verlauf" viewBox="0 0 ' + breit + ' 204" xmlns="http://www.w3.org/2000/svg">';
     h += '<defs><pattern id="schraffur" width="11" height="11" patternUnits="userSpaceOnUse" patternTransform="rotate(32)"><path d="M3 0 V11" stroke="' + ROT + '" stroke-width="3"/></pattern></defs>';
-    h += '<path d="' + kurve + 'L' + x(ende[0]) + ' ' + grund + 'L' + x(liste[0][0]) + ' ' + grund + 'Z" fill="url(#schraffur)" opacity="0.6"/>';
-    h += linie(kurve, 6, ROT);
+    for (i = 0; i < stuecke.length; i++) {
+      var teil = stuecke[i], kurve = '';
+      if (teil.length < 2) { continue; }
+      for (j = 0; j < teil.length; j++) { kurve += (j ? 'L' : 'M') + x(teil[j][0]) + ' ' + y(teil[j][1]); }
+      h += '<path d="' + kurve + 'L' + x(teil[j - 1][0]) + ' ' + grund + 'L' + x(teil[0][0]) + ' ' + grund + 'Z" fill="url(#schraffur)" opacity="0.6"/>';
+      h += linie(kurve, 6, ROT);
+    }
     // Abends leitet quer schon der Satz darüber die Kurve ein
     if (hochkant || jetzt < unter) { h += '<text class="titel2" x="4" y="' + (hochkant ? 38 : 26) + '">Verlauf heute</text>'; }
     h += linie('M4 ' + grund + ' H' + (breit - 4), 4);
@@ -461,7 +473,7 @@
     h += '<text x="' + x(mittag) + '" y="196" text-anchor="middle">12:00</text>';
     h += '<text x="' + (breit - 4) + '" y="196" text-anchor="end">' + uhrzeit(unter) + '</text>';
     if (laeuft && typeof s.leistungKw === 'number') {
-      h += '<circle cx="' + x(ende[0]) + '" cy="' + y(ende[1]) + '" r="13" fill="' + ROT + '" stroke="#ffffff" stroke-width="5"/>';
+      h += '<circle cx="' + x(jetzt) + '" cy="' + y(s.leistungKw) + '" r="13" fill="' + ROT + '" stroke="#ffffff" stroke-width="5"/>';
     }
     return h + '</svg>';
   }
@@ -559,31 +571,68 @@
     return '<div class="ansicht standard"><img class="gross" src="/bild/logo-wallimann.png" alt="Wallimann"></div>';
   }
 
-  // Schrift verkleinern, bis der Text in sein Feld passt
+  // Schrift eines Textes verkleinern, bis er in sein Feld passt. Liefert die Grösse.
+  function verkleinere(t, min) {
+    var maxHoehe = parseInt(t.getAttribute('data-max'), 10) || (hochkant ? 660 : 380);
+    var wortMin = parseInt(t.getAttribute('data-wort'), 10) || min; // ein langes Wort darf kleiner werden als ein langer Text
+    var groesse = parseInt(window.getComputedStyle(t).fontSize, 10) || 100;
+    // Zuerst: Das längste Wort soll auf eine Zeile passen. Dafür das Umbrechen im Wort ausschalten und messen,
+    // ob der Text über das Feld hinausragt.
+    t.style.wordWrap = 'normal';
+    t.style.overflowWrap = 'normal';
+    while (t.scrollWidth > t.clientWidth + 1 && groesse > wortMin) {
+      groesse -= 4;
+      t.style.fontSize = groesse + 'px';
+    }
+    if (t.scrollWidth > t.clientWidth + 1) { // selbst in der kleinsten Schrift zu lang: Nur dann darf es umbrechen
+      t.style.wordWrap = '';
+      t.style.overflowWrap = '';
+    }
+    while (t.offsetHeight > maxHoehe && groesse > min) {
+      groesse -= 4;
+      t.style.fontSize = groesse + 'px';
+    }
+    return groesse;
+  }
+
+  // Steht ein kleines Wort wie «Das» allein auf einer Zeile, hält es ein festes Leerzeichen beim nächsten Wort,
+  // sofern beide auf eine Zeile passen und die Schrift dafür nicht viel kleiner wird
+  function bindeKleineWorte(t, min, groesse) {
+    var knoten = t.firstChild, bereich = document.createRange();
+    if (!knoten) { return; }
+    function hoeheBei(stelle) { // auf welcher Höhe steht dieser Buchstabe?
+      bereich.setStart(knoten, stelle);
+      bereich.setEnd(knoten, stelle + 1);
+      return Math.round(bereich.getBoundingClientRect().top);
+    }
+    for (var runde = 0; runde < 3; runde++) {
+      var satz = knoten.nodeValue, finde = /\S+/g, worte = [], treffer, i;
+      while ((treffer = finde.exec(satz))) {
+        worte.push({ wort: treffer[0], ende: finde.lastIndex, oben: hoeheBei(treffer.index) });
+      }
+      for (i = 0; i < worte.length - 1; i++) {
+        if (KLEINES_WORT.test(worte[i].wort) && worte[i + 1].oben !== worte[i].oben && (!i || worte[i - 1].oben !== worte[i].oben)) { break; }
+      }
+      if (i >= worte.length - 1) { return; }
+      knoten.nodeValue = satz.slice(0, worte[i].ende) + '\u00A0' + satz.slice(worte[i].ende + 1);
+      var neu = verkleinere(t, min);
+      if (neu < groesse * 0.8 || hoeheBei(worte[i].ende - 1) !== hoeheBei(worte[i + 1].ende - 1)) {
+        knoten.nodeValue = satz;
+        t.style.fontSize = groesse + 'px';
+        return;
+      }
+      groesse = neu;
+    }
+  }
+
   function passeTextAn(ebene) {
     var teile = ebene.querySelectorAll('.passend');
     for (var i = 0; i < teile.length; i++) {
       var t = teile[i];
       var min = parseInt(t.getAttribute('data-min'), 10) || 40;
-      var maxHoehe = parseInt(t.getAttribute('data-max'), 10) || (hochkant ? 660 : 380);
-      var groesse = parseInt(window.getComputedStyle(t).fontSize, 10) || 100;
+      var groesse = verkleinere(t, min);
+      if (t.className.indexOf('titel') === 0) { bindeKleineWorte(t, min, groesse); }
       var runden = 0;
-      // Zuerst: Das längste Wort soll auf eine Zeile passen, damit kein Wort mitten drin umbricht.
-      // Dafür kurz das Umbrechen im Wort ausschalten und messen, ob der Text über das Feld hinausragt.
-      t.style.wordWrap = 'normal';
-      t.style.overflowWrap = 'normal';
-      while (t.scrollWidth > t.clientWidth + 1 && groesse > min && runden < 40) {
-        groesse -= 4;
-        t.style.fontSize = groesse + 'px';
-        runden++;
-      }
-      t.style.wordWrap = '';
-      t.style.overflowWrap = '';
-      while (t.offsetHeight > maxHoehe && groesse > min && runden < 60) {
-        groesse -= 4;
-        t.style.fontSize = groesse + 'px';
-        runden++;
-      }
       // Begrüssung: Der ganze Block (Gruss, Firma, Name) muss auf den Bildschirm passen
       if (t.className.indexOf('firma') >= 0) {
         var block = t.parentNode;
@@ -704,7 +753,10 @@
       setzeRahmen(folie, !!neu.querySelector('.ohnebild'));
       // Die Seite steht ab jetzt ihre volle Zeit, auch wenn das Laden des Bildes gedauert hat
       naechsterWechsel = laufzeit() + standzeitMs;
+      window.clearTimeout(wechselUhr);
+      wechselUhr = window.setTimeout(takt, standzeitMs + 20); // der Takt allein käme bis zu eine Sekunde zu spät
       zeigeLeiste();
+      ladeVoraus();
       // Die alte Ebene leeren, sobald sie ausgeblendet ist. Hat unterdessen die nächste Seite begonnen, steht
       // deren Inhalt schon in dieser Ebene (sie wartet vielleicht noch auf ihr Bild) und muss bleiben.
       window.setTimeout(function () { if (lauf === ebenenLauf && alt.className === 'ebene') { alt.innerHTML = ''; } }, 1500);
@@ -764,6 +816,12 @@
     } else {
       einblenden();
     }
+  }
+
+  // Das Bild der nächsten Seite schon jetzt laden, damit der Wechsel pünktlich kommt
+  function ladeVoraus() {
+    var f = folien.length > 1 ? folien[(position + 1) % folien.length] : null;
+    if (f && f.art === 'news' && f.daten.bild) { vorausBild = new Image(); vorausBild.src = f.daten.bild; }
   }
 
   // Die Zeitleiste unten läuft einmal von links nach rechts durch, solange die Seite steht. Ist sie voll,

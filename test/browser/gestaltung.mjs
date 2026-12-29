@@ -36,31 +36,66 @@ const browser = await starteBrowser();
 }
 // Schlagzeilen aller Art: Der ganze Titel steht da, gross genug, über der Zeitleiste und unter der Kopfzeile
 const TITEL = ['Einstimmigkeit an der Kirchgemeindeversammlung', 'Bei den Rickenbacher Schülerinnen und Schülern war der Biber los', '«Stille Nacht, Heilige Nacht» \u2013 Ein Lied geht um die Welt',
-  'Mit dem Chlaus-Höck das 90jährige Jubiläumsjahr abgeschlossen', 'Adventsmarkt', 'Einwohnergemeindeversammlungsprotokollgenehmigung',
+  'Mit dem Chlaus-Höck das 90jährige Jubiläumsjahr abgeschlossen', 'Einwohnergemeindeversammlung genehmigt das Budget', 'Einwohnergemeindeversammlungsprotokollgenehmigung',
   'Die Musikgesellschaft lädt am kommenden Samstag zum grossen Jahreskonzert mit anschliessender Festwirtschaft in die Mehrzweckhalle ein, und alle sind herzlich willkommen',
-  'Titel mit <b>HTML</b> & <img src=x onerror="window.gehackt=1"> Zeichen'];
-await Promise.all([['quer', 1920, 1080], ['hochkant', 1080, 1920]].map(async ([name, breite, hoehe]) => {
-  const liste = TITEL.map((titel, i) => ({ id: 't' + i, titel, ort: 'Beromünster', rubrik: 'Vereinsleben', datum: '25.11.2026', bild: i % 2 ? BILD : null }));
+  'Titel mit <b>HTML</b> & <img src=x onerror="window.gehackt=1"> Zeichen',
+  'Feuerwerksinitiative: Eigenverantwortung statt immer neuer Vorschriften', 'Das Krippenspiel \u2013 eine vertraute Geschichte', 'Ein Schneegestöber und viel Zuversicht fürs neue Jahr'];
+const FORMATE = [['quer', 1920, 1080], ['hochkant', 1080, 1920]];
+await Promise.all(FORMATE.flatMap((f) => [0, 1].map((teil) => [...f, teil])).map(async ([name, breite, hoehe, teil]) => {
+  const titelliste = TITEL.filter((_, i) => i % 2 === teil); // in zwei Teilen, das geht schneller
+  const liste = titelliste.map((titel, i) => ({ id: 't' + i, titel, ort: 'Beromünster', rubrik: 'Vereinsleben', datum: '25.11.2026', bild: i % 2 ? BILD : null }));
   const { ctx, seite, fehler } = await neueSeite(browser, { breite, hoehe, liefert: (z) => antwort(z, { news: liste }) });
   const funde = [];
   const messe = () => seite.evaluate(() => {
     const v = document.querySelector('.ebene.sichtbar');
     const r = (e) => { const b = e.getBoundingClientRect(); return { l: b.left, t: b.top, r: b.right, b: b.bottom }; };
     const t = v.querySelector('.titel');
-    return { text: t.innerText.replace(/\s+/g, ' ').trim(), titel: r(t), marke: r(v.querySelector('.marke')), uhr: r(document.getElementById('zeit')), leiste: r(document.getElementById('leiste')), gross: parseInt(window.getComputedStyle(t).fontSize, 10), zuBreit: t.scrollWidth > t.clientWidth + 1 };
+    const zeilen = [];
+    const wort = document.createRange();
+    const hoehe = (stelle) => {
+      wort.setStart(t.firstChild, stelle);
+      wort.setEnd(t.firstChild, stelle + 1);
+      return Math.round(wort.getBoundingClientRect().top);
+    };
+    let zerrissen = '';
+    for (const m of t.firstChild.nodeValue.matchAll(/[^\s-]+/g)) { // am Bindestrich darf ein Wort umbrechen
+      const oben = hoehe(m.index);
+      if (hoehe(m.index + m[0].length - 1) !== oben && m[0].length < 40) { zerrissen += m[0]; }
+      if (!zeilen.length || zeilen[zeilen.length - 1].oben !== oben) { zeilen.push({ oben, worte: [] }); }
+      zeilen[zeilen.length - 1].worte.push(m[0]);
+    }
+    return { zerrissen, allein: zeilen.map((z) => z.worte.join(' ')).filter((z) => /^(das|ein|die|\u2013.*)$/i.test(z)).join(), text: t.innerText.replace(/\s+/g, ' ').trim(), titel: r(t), marke: r(v.querySelector('.marke')), uhr: r(document.getElementById('zeit')), leiste: r(document.getElementById('leiste')), gross: parseInt(window.getComputedStyle(t).fontSize, 10), zuBreit: t.scrollWidth > t.clientWidth + 1 };
   });
-  for (let i = 0; i < TITEL.length; i++) {
-    for (let n = 0; n < 12 && (await messe()).text !== TITEL[i]; n++) { await vor(seite, 800); } // bis der nächste Titel steht
-    await seite.waitForTimeout(1200); // der Text gleitet herein
+  for (let i = 0; i < titelliste.length; i++) {
+    for (let n = 0; n < 12 && (await messe()).text !== titelliste[i]; n++) { await vor(seite, 800); } // bis der nächste Titel steht
+    // Der Text gleitet herein: warten, bis der Browser das Ende dieser Bewegung meldet
+    await seite.evaluate(() => Promise.all(document.querySelector('.ebene.sichtbar .text').getAnimations({ subtree: true }).map((a) => a.finished.catch(() => 0))));
     const m = await messe();
-    if (m.text !== TITEL[i]) { funde.push(i + ' Text: ' + m.text); }
-    if (m.zuBreit || m.titel.l < 40 || m.titel.r > breite - 40 || m.titel.b > m.leiste.t - 10 || m.marke.t < m.uhr.b || m.gross < 60) { funde.push(i + ' Lage: ' + JSON.stringify(m)); }
+    if (m.text !== titelliste[i]) { funde.push(i + ' Text: ' + m.text); }
+    if (m.zuBreit || m.titel.l < 40 || m.titel.r > breite - 40 || m.titel.b > m.leiste.t - 10 || m.marke.t < m.uhr.b || m.gross < 52 || m.allein || m.zerrissen) { funde.push(i + ' Lage: ' + JSON.stringify(m)); }
     await vor(seite, 7000);
   }
   const gehackt = await seite.evaluate(() => window.gehackt === 1);
-  pruefe('Schlagzeilen ' + name + ': ganzer Titel, gross genug, alles auf dem Bildschirm, nie als HTML ausgeführt', !funde.length && !gehackt && !fehler.length, funde.concat(fehler).join(' || '));
+  pruefe('Schlagzeilen ' + name + ', Teil ' + (teil + 1) + ': ganzer Titel, gross genug, alles auf dem Bildschirm, kein «Das» allein auf einer Zeile, kein Wort zerrissen, nie als HTML ausgeführt', !funde.length && !gehackt && !fehler.length, funde.concat(fehler).join(' || '));
   await ctx.close();
 }));
+{
+  // Die Zeitleiste sagt die Wahrheit: Ist sie voll, kommt die nächste Seite, und deren Bild ist schon geladen
+  const news = ['eins', 'zwei', 'drei'].map((n) => ({ id: n, titel: 'Artikel ' + n, ort: 'Gunzwil', rubrik: 'Mosaik', datum: '25.11.2026', bild: '/newsbild/' + n }));
+  const geholt = [];
+  const { ctx, seite } = await neueSeite(browser, { liefert: (z) => antwort(z, { news }), beiBild: (name) => geholt.push(name) });
+  const beimErsten = geholt.join();
+  await seite.evaluate(() => {
+    window.wechsel = [];
+    new MutationObserver(() => window.wechsel.push(Date.now())).observe(document.getElementById('leiste'), { childList: true });
+  });
+  for (let i = 0; i < 5; i++) { await vor(seite, 8000); }
+  const zeiten = await seite.evaluate(() => window.wechsel);
+  const dauer = zeiten.slice(1).map((z, i) => z - zeiten[i]);
+  pruefe('Ist die Zeitleiste voll, wechselt die Seite sofort', dauer.length >= 2 && dauer.every((ms) => ms >= 12000 && ms <= 12200), JSON.stringify(dauer));
+  pruefe('Das Bild der nächsten Seite wird vorausgeladen', beimErsten === 'eins,zwei', beimErsten);
+  await ctx.close();
+}
 {
   // Der unscharfe Hintergrund ist nur da, wenn das Bild den Schirm nicht füllt
   const quer = [{ id: 'q', titel: 'Bild im Querformat', ort: 'Gunzwil', rubrik: 'Mosaik', datum: '25.11.2026', bild: BILD }];

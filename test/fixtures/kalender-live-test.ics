@@ -8,7 +8,7 @@ DTSTAMP:20261125T194400Z
 DTSTART;TZID=W. Europe Standard Time:20261125T212000
 DTEND;TZID=W. Europe Standard Time:20261125T222000
 SUMMARY:Muster Verpackungen AG | Frau Anna Beispiel
-ORGANIZER;CN=Alexander Fischer:mailto:alexander.fischer@wallimann.ch
+ORGANIZER;CN=Paul Probe:mailto:paul.probe@wallimann.ch
 END:VEVENT
 BEGIN:VEVENT
 UID:live-b@test
@@ -32,7 +32,7 @@ DTSTAMP:20261125T194400Z
 DTSTART:20261125T202000Z
 DTEND:20261125T212000Z
 SUMMARY:Vertraulicher Termin
-ORGANIZER;CN=Alexander Fischer:mailto:alexander.fischer@wallimann.ch
+ORGANIZER;CN=Paul Probe:mailto:paul.probe@wallimann.ch
 CLASS:PRIVATE
 END:VEVENT
 BEGIN:VEVENT
@@ -41,6 +41,6 @@ DTSTAMP:20261125T194400Z
 DTSTART:20261125T202000Z
 DTEND:20261125T212000Z
 SUMMARY:Abgesagt: Muster Druck AG
-ORGANIZER;CN=Alexander Fischer:mailto:alexander.fischer@wallimann.ch
+ORGANIZER;CN=Paul Probe:mailto:paul.probe@wallimann.ch
 END:VEVENT
 END:VCALENDAR

@@ -371,7 +371,7 @@ describe('Besuche aus dem Kalender', () => {
 
   test('Begrüssung mit Firma, Name und Zeitfenster, ohne Ansprechperson', async () => {
     await setzeEinstellungen({ begruessungAn: true });
-    await takt(kalender([{ uid: 'a', start: START + 20 * MIN, betreff: 'Muster Verpackungen AG | Frau Anna Beispiel', cn: 'Alexander Fischer', von: 'alexander.fischer@wallimann.ch' }]));
+    await takt(kalender([{ uid: 'a', start: START + 20 * MIN, betreff: 'Muster Verpackungen AG | Frau Anna Beispiel', cn: 'Paul Probe', von: 'paul.probe@wallimann.ch' }]));
     const b = (await anzeige()).inhalt.begruessungen;
     assert.deepEqual(b, [{ von: START - 10 * MIN, bis: START + 35 * MIN, firma: 'Muster Verpackungen AG', name: 'Frau Anna Beispiel' }]);
   });
@@ -379,11 +379,11 @@ describe('Besuche aus dem Kalender', () => {
   test('der Kalender-Link von Outlook.com liefert keinen Organisator: Solche Termine erscheinen trotzdem', async () => {
     await setzeEinstellungen({ begruessungAn: true });
     await takt(kalender([
-      { uid: 'ohne', start: START + 10 * MIN, betreff: 'Muster AG | Herr Fischer', ohneOrganisator: true },
+      { uid: 'ohne', start: START + 10 * MIN, betreff: 'Muster AG | Herr Probe', ohneOrganisator: true },
       { uid: 'nurfirma', start: START + 10 * MIN, betreff: 'Nur Firma GmbH', ohneOrganisator: true },
     ]));
     const b = (await anzeige()).inhalt.begruessungen;
-    assert.deepEqual(b.map((x) => [x.firma, x.name]), [['Muster AG', 'Herr Fischer'], ['Nur Firma GmbH', null]]);
+    assert.deepEqual(b.map((x) => [x.firma, x.name]), [['Muster AG', 'Herr Probe'], ['Nur Firma GmbH', null]]);
     assert.ok(!('ansprechperson' in b[0]));
   });
 
@@ -1040,12 +1040,20 @@ describe('Solarwerte von Fronius Solar.web', () => {
     assert.deepEqual(s.verlauf, kurve);
   });
 
-  test('ausserhalb der Betriebszeit gibt es keine Abrufe, 10 Minuten vorher beginnen sie', async () => {
+  test('nur eigene Messungen (drei Werte je Punkt) erscheinen im Verlauf', async () => {
+    await taktSolar(solarweb());
+    const { solar } = await speicher.ladeZustand(env.DB);
+    solar.verlauf.punkte.unshift([START - 60 * MIN, 9.9]); // in dieser Form kam früher die Kurve von Fronius
+    await speicher.setzeZustand(env.DB, { solar });
+    assert.deepEqual((await anzeige(mitLink)).inhalt.solar.verlauf, [[START, 18.432]]);
+  });
+
+  test('ausserhalb der Betriebszeit gibt es keine Abrufe, 2 Stunden vorher beginnen sie', async () => {
     const abruf = solarweb();
     const um = async (tag, stunde, minute) => { setzeZeit(Date.UTC(2026, 10, tag, stunde - 1, minute)); await taktSolar(abruf); return abruf.aufrufe.length; };
     assert.equal(await um(26, 3, 0), 0);
-    assert.equal(await um(26, 6, 49), 0);
-    assert.equal(await um(26, 6, 50), 3);
+    assert.equal(await um(26, 4, 59), 0);
+    assert.equal(await um(26, 5, 0), 3);
     assert.equal(await um(26, 19, 0), 3);  // Betriebsschluss
     assert.equal(await um(28, 12, 0), 3);  // Samstag
   });

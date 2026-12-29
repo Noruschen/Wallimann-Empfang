@@ -18,7 +18,7 @@
 //   SOLARWEB_LINK       geheimer Präsentations-Link von Fronius Solar.web («PublicDisplay»)
 //   SOLAR_SCHLUESSEL    Schlüssel für ein Zusatzgerät, das Solarwerte schickt (freiwillig)
 
-import { pruefeEinstellungen, fuerZeitlogik } from './einstellungen.js';
+import { pruefeEinstellungen, betriebszeiten } from './einstellungen.js';
 import { baueAnzeigeAntwort, solarFuerAnzeige } from './antwort.js';
 import {
   gleich, schluesselBrauchbar, absenderKennung, BREMSE,
@@ -286,7 +286,7 @@ async function statusDaten(env) {
   const k = zustand.kalender || {};
   const n = zustand.news || {};
   const stoerungen = pruefeAlarme({ jetzt, e, zustand, beispiel });
-  const inBetrieb = inBetriebszeit(new Date(jetzt), fuerZeitlogik(e));
+  const inBetrieb = inBetriebszeit(new Date(jetzt), betriebszeiten(e));
   const hinweise = [];
   if (beispiel) hinweise.push('Testversion mit Beispieldaten: Besuche, News und Solarwerte sind erfunden.');
   if (!beispiel && !k.eingerichtet) hinweise.push('Der Kalender-Link ist noch nicht eingetragen. Es gibt keine Begrüssungen.');

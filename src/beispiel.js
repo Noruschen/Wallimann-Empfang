@@ -28,17 +28,17 @@ function termin(uid, startMs, betreff, organisator, zusatz = '') {
 // Er durchläuft denselben Weg wie später der echte Kalender-Link.
 export function beispielKalender(jetzt) {
   const min = 60000;
-  const fischer = { name: 'Alexander Fischer', adresse: 'alexander.fischer@wallimann.ch' };
+  const probe = { name: 'Paul Probe', adresse: 'paul.probe@wallimann.ch' };
   const muster = { name: 'Petra Muster', adresse: 'petra.muster@wallimann.ch' };
   // Alle 20 Minuten beginnt ein neuer Beispielbesuch, damit Begrüssung und News im Test abwechseln:
   // 10 Minuten Begrüssung (Vorlauf und Nachlauf sind im Beispiel verkürzt), dann 10 Minuten News.
   const block = Math.floor(jetzt / (20 * min)) * 20 * min;
   const termine = [
-    termin('beispiel-1@empfang', block + 5 * min, 'Muster Verpackungen AG | Frau Anna Beispiel', fischer),
+    termin('beispiel-1@empfang', block + 5 * min, 'Muster Verpackungen AG | Frau Anna Beispiel', probe),
     termin('beispiel-2@empfang', block + 5 * min, 'Beispiel Handwerk GmbH', muster),
-    termin('beispiel-3@empfang', block + 25 * min, 'Beispiel Treuhand GmbH | Herr Peter Probe', fischer),
+    termin('beispiel-3@empfang', block + 25 * min, 'Beispiel Treuhand GmbH | Herr Peter Probe', probe),
     termin('beispiel-fremd@empfang', block + 5 * min, 'Fremde Firma https://example.com', { name: 'Unbekannt', adresse: 'jemand@example.com' }),
-    termin('beispiel-privat@empfang', block + 5 * min, 'Zahnarzt', fischer, 'CLASS:PRIVATE'),
+    termin('beispiel-privat@empfang', block + 5 * min, 'Zahnarzt', probe, 'CLASS:PRIVATE'),
     termin('beispiel-abgesagt@empfang', block + 5 * min, 'Abgesagt: Muster Druck AG', muster, 'STATUS:CANCELLED'),
   ];
   return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Empfang Wallimann//Beispiel//DE', ...termine, 'END:VCALENDAR'].join('\r\n');

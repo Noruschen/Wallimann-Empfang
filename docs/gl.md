@@ -11,7 +11,7 @@ Am Empfang der Wallimann Druck AG hängt ein Fernseher im Querformat. Er zeigt e
 - **Agenda:** die nächsten vier Veranstaltungen aus der Agenda von michelnews.ch auf einer Seite, gezeichnet wie die Liste der nächsten Halte im Bus, mit Datum, Titel, Ort, Rubrik und Bild. Sie erscheint nach je zwei Artikeln.
 - **Solarstrom:** aktuelle Leistung, Verlauf des Tages und Ertrag der Fronius-Anlage (heute, Monat, Jahr, seit Inbetriebnahme), dazu Sonnenstand, Wetter und Temperatur. Gezeichnet im Stil der Wallimann-Website. Den Ertrag in Franken zeigt die Seite nicht.
 
-Immer sichtbar sind Datum und Uhrzeit. Unten läuft eine schmale Zeitleiste durch: Ist sie voll, kommt die nächste Seite. Das Logo von Wallimann steht bei der Begrüssung, beim Solarstrom und auf der Standardfolie. Bei News und Agenda steht stattdessen das rote M von michelnews.ch. Ausserhalb der Betriebszeiten (Montag bis Freitag, 07:00 bis 19:00) bleibt der Bildschirm schwarz, ausser bei einer Begrüssung. Der Bildschirm zeigt nie eine Fehlermeldung. Fällt eine Quelle aus, laufen die zuletzt gespeicherten News weiter.
+Immer sichtbar sind Datum und Uhrzeit. Wechseln mehrere Seiten, läuft unten eine schmale Zeitleiste durch: Ist sie voll, kommt die nächste Seite. Das Logo von Wallimann steht bei der Begrüssung, beim Solarstrom und auf der Standardfolie. Bei News und Agenda steht stattdessen das rote M von michelnews.ch. Ausserhalb der Betriebszeiten (Montag bis Freitag, 07:00 bis 19:00) bleibt der Bildschirm schwarz, ausser bei einer Begrüssung. Der Bildschirm zeigt nie eine Fehlermeldung. Fällt eine Quelle aus, laufen die zuletzt gespeicherten News weiter.
 
 ## Wo die Daten liegen
 
@@ -53,7 +53,7 @@ Offen ist, wie bei Abwesenheit oder Austritt der Zugang gesichert wird. Für das
 
 ## Stand
 
-Die Website ist seit dem 25.11.2026 unter `https://empfang.wallimann.workers.dev` veröffentlicht. Ohne geheimen Schlüssel und ohne Passwort gibt sie nichts heraus. Die Begrüssung ist noch nicht in Betrieb: Der Kalender ist seit dem 25.11.2026 angebunden und mit einer Testeinladung geprüft, der Test am Fernseher am Empfang steht noch aus. Welches Gerät die Website am Fernseher anzeigt, ist offen.
+Die Website ist seit dem 25.11.2026 unter `https://empfang.wallimann.workers.dev` veröffentlicht. Ohne geheimen Schlüssel und ohne Passwort gibt sie nichts heraus. Die Begrüssung ist seit dem Test vom 25.11.2026 eingeschaltet: Der Kalender ist angebunden und mit einer Testeinladung geprüft. Der Test am Fernseher am Empfang steht noch aus. Welches Gerät die Website am Fernseher anzeigt, ist offen.
 
 Die Solar-Seite und die neue Gestaltung von News und Agenda sind seit dem 29.12.2026 online. Am Fernseher am Empfang sind sie noch nicht geprüft. Die Solarwerte liest die Website aus dem Präsentations-Link von Fronius Solar.web. Das ist keine offizielle Schnittstelle: Ändert Fronius etwas daran, fällt die Solar-Seite weg, und alles andere läuft weiter.
 

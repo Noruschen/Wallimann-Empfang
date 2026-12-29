@@ -5,7 +5,7 @@
 // Das startet alle Teile gleichzeitig.
 
 import {
-  starteBrowser, ende, gleichzeitig, pruefe, neueSeite, vor, sicht, antwort, solarwerte, mitAgenda,
+  starteBrowser, ende, gleichzeitig, pruefe, neueSeite, vor, sicht, antwort, solarwerte, mitAgenda, MIN, SONNE,
 } from './hilfe.mjs';
 
 const browser = await starteBrowser();
@@ -103,6 +103,25 @@ teile.push(async () => {
   await ctx.close();
 });
 }
+// Der Verlauf zeigt nur, was gemessen ist: Fehlen Messungen länger als 40 Minuten, bleibt die Kurve dort offen
+teile.push(async () => {
+  const um = (stunde, minute = 0) => Date.UTC(2026, 10, 25, stunde - 1, minute);
+  const reihe = (von, bis) => { const r = []; for (let t = von; t <= bis; t += 10 * MIN) { r.push([t, 5]); } return r; };
+  const strecken = async (stunde, minute, zusatz) => {
+    const { ctx, seite } = await solarSeite(stunde, minute, zusatz);
+    const x = await seite.evaluate(() => [...document.querySelectorAll('.ebene.sichtbar svg.verlauf path[fill="none"][stroke="#d10a11"]')].map((p) => { const b = p.getBBox(); return [b.x, b.x + b.width]; }));
+    await ctx.close();
+    const uhr = (wert) => new Date(SONNE.auf + (wert - 6) / 628 * (SONNE.unter - SONNE.auf) + 60 * MIN + MIN / 2).toISOString().slice(11, 16);
+    return x.map((s) => s.map(uhr).join(' bis ')).join(' | ');
+  };
+  const faelle = await Promise.all([
+    strecken(12, 0, { verlauf: [...reihe(um(8), um(9)), ...reihe(um(11), um(11, 50))] }),
+    strecken(17, 30, { leistungKw: null, verlauf: reihe(um(9), um(14)) }),
+    strecken(17, 30, { leistungKw: null, verlauf: reihe(um(8), um(16, 30)) }),
+  ]);
+  pruefe('Verlauf: offen über Lücken, bei null nur mit einer Messung kurz nach dem Aufgang oder vor dem Untergang',
+    faelle.join(' || ') === '07:45 bis 09:00 | 11:00 bis 12:00 || 09:00 bis 14:00 || 07:45 bis 16:43', faelle.join(' || '));
+});
 // Die Wolke wandert mit der Sonne über den Tag und treibt leicht, das Schild daneben nennt Temperatur und Wetter
 teile.push(async () => {
   const lagen = await Promise.all([[9, 0], [12, 14], [15, 30]].map(async ([stunde, minute]) => {

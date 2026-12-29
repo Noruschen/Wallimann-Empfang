@@ -4,7 +4,7 @@ Für Alexander: Kopiere den Text unten und schicke ihn an Wallimann Medien (zust
 
 Hallo zusammen
 
-Am Empfang der Wallimann Druck AG läuft ein Bildschirm, der die neusten Artikel von michelnews.ch zeigt. Heute lesen wir dafür die Startseite aus. Das ist unschön, weil wir nur kleine Bilder bekommen und die Seite nicht für Maschinen gedacht ist. Darum bestellen wir einen RSS-Feed der Website (TYPO3).
+Am Empfang der Wallimann Druck AG läuft ein Bildschirm, der die neusten Artikel von michelnews.ch zeigt. Heute lesen wir dafür die Startseite aus. Das ist unschön, weil die Seite nicht für Maschinen gedacht ist: Für jedes grosse Bild müssen wir die Artikelseite öffnen, und für die Agenda gibt es nur kleine Bilder. Darum bestellen wir einen RSS-Feed der Website (TYPO3).
 
 Der Feed soll folgende Angaben liefern (RSS 2.0):
 
