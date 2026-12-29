@@ -92,8 +92,9 @@ async function schritt2({ stand, dateien, pruefsumme, speicher, datenbank, datum
   }
   if (await summe(summen) !== pruefsumme) return { eingespielt: false, grund: 'Die Prüfsumme weicht ab. Die bisherige Fassung läuft weiter.' };
   const auf = await cloudflare.request({ method: 'PUT', path: skript, body: form });
-  const einst = await cloudflare.request({ method: 'GET', path: skript + '/settings' });
-  return { eingespielt: auf.success, stand, zeit: auf.result && auf.result.modified_on, bindungen: einst.result.bindings.map((b) => b.type + ':' + b.name) };
+  // Nur zur Kontrolle. Klappt diese Abfrage nicht, ist die neue Fassung trotzdem eingespielt.
+  const einst = await cloudflare.request({ method: 'GET', path: skript + '/settings' }).catch(() => null);
+  return { eingespielt: auf.success, stand, zeit: auf.result && auf.result.modified_on, bindungen: einst ? einst.result.bindings.map((b) => b.type + ':' + b.name) : 'nicht abgefragt' };
 }
 
 // Beide Schritte in einem Aufruf. Dazwischen bleibt Zeit, bis der Code im Speicher angekommen ist.
