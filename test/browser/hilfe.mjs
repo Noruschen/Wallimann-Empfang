@@ -1,4 +1,4 @@
-// Gemeinsame Werkzeuge der Browser-Prüfungen (anzeige.mjs, inhalte.mjs, solar.mjs).
+// Gemeinsame Werkzeuge der Browser-Prüfungen (anzeige.mjs, inhalte.mjs, solar.mjs, gestaltung.mjs).
 // Playwright gehört bewusst nicht zu den Abhängigkeiten des Projekts. Fehlt es, bricht der Test mit einem Hinweis ab.
 
 import { createRequire } from 'node:module';
@@ -104,17 +104,21 @@ export const sicht = (seite) => seite.evaluate(() => {
   };
 });
 
-// Der Balken unten als Text: x = fertig, > = läuft, . = kommt noch. Dazu die Dauer des laufenden Abschnitts in ms.
-export const balken = (seite) => seite.evaluate(() => {
-  const abschnitte = [...document.querySelectorAll('#balken .abschnitt')];
-  const laeuft = abschnitte.find((a) => a.firstChild.style.transform === 'scaleX(1)');
-  return {
-    text: abschnitte.map((a) => (a === laeuft ? '>' : a.className.includes('fertig') ? 'x' : '.')).join(''),
-    dauer: laeuft ? parseFloat(window.getComputedStyle(laeuft.firstChild).transitionDuration) * 1000 : 0,
-  };
+// Die Zeitleiste unten: Wie lange braucht sie für einen Durchgang (ms)? Ohne Leiste 0.
+export const leiste = (seite) => seite.evaluate(() => {
+  const feld = document.getElementById('leiste');
+  const lauf = feld.querySelectorAll('.lauf');
+  if (window.getComputedStyle(feld).display === 'none' || lauf.length !== 1 || lauf[0].style.transform !== 'scaleX(1)') { return 0; }
+  return parseFloat(window.getComputedStyle(lauf[0]).transitionDuration) * 1000;
 });
 
 export const starteBrowser = () => chromium.launch();
+
+// Lässt voneinander unabhängige Teile gleichzeitig laufen, höchstens vier auf einmal
+export async function gleichzeitig(teile) {
+  const offen = teile.slice();
+  await Promise.all([0, 1, 2, 3].map(async () => { while (offen.length) await offen.shift()(); }));
+}
 
 // Am Schluss jeder Datei: Browser schliessen, Ergebnis nennen, bei Fehlern mit Fehlercode enden
 export async function ende(browser) {

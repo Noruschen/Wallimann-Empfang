@@ -4,7 +4,7 @@ Stand: 29.12.2026
 
 ## Kurz erklärt
 
-Am Empfang der Wallimann Druck AG hängt ein Fernseher im Querformat. Er zeigt im Vollbild eine Website. Die Website wechselt zwischen vier Ansichten: Begrüssung von Besuch, die neusten Artikel von michelnews.ch, die Agenda von michelnews.ch und Solarstrom der eigenen Anlage. Ohne Besuch laufen zwei Artikel, dann die Agenda mit den nächsten vier Veranstaltungen, dann zwei Artikel, dann der Solarstrom und so weiter. Der Balken unten hat einen Abschnitt pro Seite, der laufende füllt sich rot. Die Website läuft bei Cloudflare (ein Dienst, der Websites betreibt) und ihr Code liegt auf GitHub (eine Plattform für Programmdateien). Den Besuch holt die Website aus einem eigenen Outlook.com-Kalender: Mitarbeitende laden die Adresse `empfang.wallimann@outlook.com` zum Termin ein. Bei dir am Mac läuft eine Testversion mit Beispieldaten. Die Website ist seit dem 25.11.2026 unter `https://empfang.wallimann.workers.dev` veröffentlicht. Ohne geheimen Schlüssel und ohne Passwort gibt sie nichts heraus. Die Begrüssung und die Solar-Ansicht sind in den Einstellungen noch ausgeschaltet. Die Solar-Seite und die neue Gestaltung von News und Agenda sind gebaut, aber noch nicht veröffentlicht: Das macht Claude, sobald du die Vorschau freigibst. Du betreust das Ganze. Programmieren musst du nichts: Claude führt dich durch alle Schritte.
+Am Empfang der Wallimann Druck AG hängt ein Fernseher im Querformat. Er zeigt im Vollbild eine Website. Die Website wechselt zwischen vier Ansichten: Begrüssung von Besuch, die neusten Artikel von michelnews.ch, die Agenda von michelnews.ch und Solarstrom der eigenen Anlage. Ohne Besuch laufen zwei Artikel, dann die Agenda mit den nächsten vier Veranstaltungen, dann zwei Artikel, dann der Solarstrom und so weiter. Unten läuft auf jeder Seite eine schmale Zeitleiste durch. Ist sie voll, kommt die nächste Seite. Die Website läuft bei Cloudflare (ein Dienst, der Websites betreibt) und ihr Code liegt auf GitHub (eine Plattform für Programmdateien). Den Besuch holt die Website aus einem eigenen Outlook.com-Kalender: Mitarbeitende laden die Adresse `empfang.wallimann@outlook.com` zum Termin ein. Bei dir am Mac läuft eine Testversion mit Beispieldaten. Die Website ist seit dem 25.11.2026 unter `https://empfang.wallimann.workers.dev` veröffentlicht. Ohne geheimen Schlüssel und ohne Passwort gibt sie nichts heraus. Die Solar-Seite und die neue Gestaltung von News und Agenda sind seit dem 29.12.2026 online. Die Begrüssung ist seit dem Test vom 25.11.2026 eingeschaltet, am Fernseher am Empfang aber noch nicht geprüft. Du betreust das Ganze. Programmieren musst du nichts: Claude führt dich durch alle Schritte.
 
 ## Lokal ansehen am Mac
 
@@ -102,17 +102,17 @@ Nicht angezeigt werden: abgesagte Termine, als «privat» markierte Termine, gan
 
 ## Solarstrom
 
-Die Solar-Seite zeigt gross, wie viel Strom die Anlage gerade liefert. Dazu kommen der Verlauf des Tages, das Wetter und der Ertrag von heute, vom Monat, vom Jahr und seit Inbetriebnahme. Die Sonne in der Zeichnung wandert mit der Tageszeit, und die Wolken passen zum Wetter. Vor Sonnenaufgang und nach Sonnenuntergang steht «Die Sonne macht Pause.»
+Die Solar-Seite zeigt gross, wie viel Strom die Anlage gerade liefert. Dazu kommen der Verlauf des Tages, der Sonnenstand, das Wetter mit der Temperatur und der Ertrag von heute, vom Monat, vom Jahr und seit Inbetriebnahme. Die Sonne wandert mit der Tageszeit auf ihrem Bogen über das Haus, die Wolke wandert mit. Die Zeichnung passt zum Wetter: Die Wolke treibt leicht, Regen und Schnee fallen, Nebel zieht. Auf dem Schild daneben stehen Temperatur und Wetter. Vor Sonnenaufgang und nach Sonnenuntergang steht «Die Sonne macht Pause.»
 
 Die Werte stammen vom Präsentations-Link («PublicDisplay») von Fronius Solar.web. Die Seite von Fronius lässt sich nicht einbetten, das verbietet Fronius technisch. Darum liest unser Server die Werte und zeichnet sie im Wallimann-Stil. Den Ertrag in Franken zeigt die Seite bewusst nicht.
 
 | Was | Wie oft der Server es holt |
 |---|---|
-| Aktuelle Leistung | alle 3 Minuten |
-| Ertrag und Verlauf | alle 15 Minuten |
+| Aktuelle Leistung, daraus entsteht der Verlauf | alle 3 Minuten |
+| Ertrag | alle 15 Minuten |
 | Wetter | jede Stunde |
 
-Geholt wird nur während der Betriebszeiten, ab 10 Minuten vorher.
+Geholt wird nur während der Betriebszeiten, ab 10 Minuten vorher. Fallen Messungen aus, verbindet die Kurve die Werte davor und danach mit einer geraden Linie. Fronius selbst führt den Ertrag nur etwa stündlich nach. Darum hinkt «Heute» etwas hinterher und erscheint am Morgen erst, wenn Fronius die erste Produktion meldet.
 
 So schaltest du die Seite ein:
 
@@ -186,12 +186,12 @@ Einstellungen auf der Statusseite brauchen das nicht. Sie gelten innert einer Mi
 | Website veröffentlicht | erledigt am 25.11.2026, mit deiner Erlaubnis |
 | News von michelnews.ch von Cloudflare aus holen | erledigt, getestet am 25.11.2026 |
 | Geheimnisse `ANZEIGE_SCHLUESSEL` und `STATUS_PASSWORT` | erledigt am 25.11.2026, du hast eigene Werte eingetragen |
-| Geheimnis `ANZEIGE_SCHLUESSEL_EXTERN` für die externe Anzeige | offen. Du trägst es selbst ein, siehe «Zweite Anzeige an einem anderen Ort» |
+| Geheimnis `ANZEIGE_SCHLUESSEL_EXTERN` für die externe Anzeige | erledigt, du hast es eingetragen |
 | Testseite am Fernseher des Empfangs öffnen und Code melden | offen. Adresse: `https://empfang.wallimann.workers.dev` |
 | Kalender in Outlook.com als ICS-Link veröffentlichen (Berechtigung «Alle Details anzeigen») und als `KALENDER_URL` bei Cloudflare eintragen | erledigt am 25.11.2026 |
 | Mit echten Einladungen testen, siehe «Besuch testen» | zum Teil erledigt, siehe dort |
-| Begrüssung auf der Statusseite einschalten | offen für den Betrieb. Für den Test vom 25.11.2026 war sie eingeschaltet. Danach wieder ausschalten, bis die Begrüssung am Fernseher am Empfang geprüft ist |
-| Solar-Seite: Präsentations-Link von Fronius Solar.web als `SOLARWEB_LINK` eintragen und die Quelle auf der Statusseite wählen | offen. Gebaut am 29.12.2026, wartet auf deine Freigabe der Vorschau |
+| Begrüssung auf der Statusseite einschalten | seit dem Test vom 25.11.2026 eingeschaltet (Stand 29.12.2026). Offen ist die Prüfung am Fernseher am Empfang. Soll bis dahin kein Besuch erscheinen, schalte sie auf der Statusseite aus |
+| Solar-Seite: Präsentations-Link von Fronius Solar.web als `SOLARWEB_LINK` eintragen und die Quelle auf der Statusseite wählen | erledigt am 29.12.2026, mit deiner Freigabe |
 | GitHub mit Cloudflare verbinden, damit Änderungen automatisch veröffentlicht werden | offen, am grossen Bildschirm |
 
 ## Was tun bei Störungen
@@ -212,7 +212,7 @@ Der Bildschirm zeigt nie eine Fehlermeldung. Fällt das Internet am Empfang aus,
 ## Was noch nicht getestet ist
 
 - Wie schnell gelöschte Termine aus dem Kalender-Link von Outlook.com verschwinden, und ob Outlook.com Einladungen fremder Absender von selbst in den Kalender stellt, und ob Einladungen im Junk-Ordner landen (siehe «Besuch testen»).
-- Die neue Gestaltung (News wie auf den Bildschirmen in Bus und Poststelle, Agenda als Liste, Balken unten) auf dem Fernseher am Empfang. Geprüft ist sie nur im Browser am Rechner, quer und hochkant.
+- Die neue Gestaltung (News als Vollbild, Agenda als Liste, Zeitleiste unten) auf dem Fernseher am Empfang. Geprüft ist sie nur im Browser am Rechner, quer und hochkant.
 - Der Browser des Fernsehers am Empfang und die Begrüssung auf diesem Fernseher. Marke und Modell sind noch nicht bekannt.
 - Die Rechenzeit bei Cloudflare über längere Zeit. Die Gratis-Stufe erlaubt 10 Millisekunden pro Aufruf. Reicht es nicht, kostet die nächste Stufe USD 5 pro Monat.
 - Der E-Mail-Versand für Warnungen. Dafür braucht es eine eigene Domain im Cloudflare-Konto, die es noch nicht gibt. Ob eine neue Domain (grob CHF 10 bis 20 pro Jahr) angeschafft wird, ist offen.

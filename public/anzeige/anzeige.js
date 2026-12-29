@@ -24,8 +24,6 @@
   var VERSCHIEBEN_MS = 4 * 60 * 1000;  // feste Elemente leicht verschieben, gegen Einbrennen
   var BILD_MAX_VERGROESSERN = 2.2;     // Bilder höchstens so stark vergrössern
   var BILD_MIN_SICHTBAR = 0.7;         // füllt das Bild sein Feld, muss mindestens so viel davon sichtbar bleiben
-  var BALKEN_MAX = 6;                  // so viele Abschnitte hat der Balken unten höchstens
-  var BALKEN_LUECKE = 16;
   var SPEICHER = 'empfang.';
 
   var STANDARD = {
@@ -336,57 +334,51 @@
 
   function weite(a, b) { return Math.sqrt((a[0] - b[0]) * (a[0] - b[0]) + (a[1] - b[1]) * (a[1] - b[1])); }
 
-  // Wetter als kleine Zeichnung, Mittelpunkt bei 0/0. Die Wolke deckt einen Teil der Sonne zu.
+  // Wetter als kleine Zeichnung, die mit der Sonne über den Bogen wandert. Der Mittelpunkt 0/0 liegt auf der
+  // Mitte der Sonne, die Wolke deckt einen Teil von ihr zu. Sie ist ein eigenes Bild über dem Himmel:
+  // So kann sie sich leicht bewegen, ohne dass der Fernseher den ganzen Himmel neu zeichnen muss.
   var WOLKE = 'M-62 40 C-94 42 -102 6 -73 -4 C-78 -38 -35 -53 -12 -33 C2 -64 53 -61 61 -25 C95 -29 106 36 65 40 Z';
 
-  function wetterZeichnung(art, nacht) {
-    var i;
+  function svgWetter(art, nacht) {
+    var i, h = '';
     if (!art || art === 'sonnig') { return ''; }
     if (art === 'nebel') {
       // Schwaden vor der unteren Hälfte: breite Striche in Papierfarbe, darauf dünne Bleistiftstriche
       var schwaden = [[-96, 74, 8], [-70, 98, 34], [-92, 56, 60]];
-      var nebel = '';
       for (i = 0; i < schwaden.length; i++) {
         var z = schwaden[i];
-        nebel += linie('M' + z[0] + ' ' + z[2] + ' H' + z[1], 30, PAPIER);
+        h += '<g class="schwade w' + (i + 1) + '">' + linie('M' + z[0] + ' ' + z[2] + ' H' + z[1], 30, PAPIER)
+          + linie('M' + z[0] + ' ' + z[2] + ' H' + (z[0] + 34) + ' M' + (z[0] + 54) + ' ' + z[2] + ' H' + z[1], 6) + '</g>';
       }
-      for (i = 0; i < schwaden.length; i++) {
-        z = schwaden[i];
-        nebel += linie('M' + z[0] + ' ' + z[2] + ' H' + (z[0] + 34) + ' M' + (z[0] + 54) + ' ' + z[2] + ' H' + z[1], 6);
-      }
-      return nebel;
-    }
-    var mitNiederschlag = art !== 'leichtbewoelkt' && art !== 'bewoelkt';
-    // Leicht bewölkt: Die Wolke steht seitlich vor der Sonne. Sonst liegt sie fast ganz davor.
-    // Nachts steht sie immer seitlich, sonst wäre vom Mond nichts mehr zu sehen.
-    var seitlich = art === 'leichtbewoelkt' || nacht;
-    var lage = seitlich ? 'translate(44 34) scale(0.86)' : 'translate(14 14) scale(1.12)';
-    var h = '<g transform="' + lage + '">';
-    h += '<path d="' + WOLKE + '" fill="#ffffff" stroke="' + STIFT + '" stroke-width="6" stroke-linejoin="round"/>';
-    // Schraffur wie auf der Zeichnung des Hauses
-    var schraffur = art === 'leichtbewoelkt'
-      ? 'M30 28 L52 -2 M46 30 L68 0 M62 30 L78 8'
-      : 'M-58 28 L-34 -4 M-40 30 L-10 -12 M-22 30 L14 -20 M-4 30 L32 -20 M14 30 L48 -18 M32 30 L64 -14 M50 30 L76 -6';
-    h += linie(schraffur, 3);
-    if (mitNiederschlag) {
-      for (i = 0; i < 4; i++) {
-        var x = -48 + i * 31;
-        var tief = i % 2 ? 66 : 58;
-        var flocke = art === 'schnee' || (art === 'schneeregen' && i % 2 === 1);
-        if (flocke) {
-          h += linie('M' + (x - 9) + ' ' + tief + ' h18 M' + (x - 5) + ' ' + (tief - 8) + ' l10 16 M' + (x + 5) + ' ' + (tief - 8) + ' l-10 16', 4);
-        } else {
-          h += linie('M' + (x + 6) + ' ' + (tief - 8) + ' l-10 22', 5);
+    } else {
+      // Leicht bewölkt: Die Wolke steht seitlich vor der Sonne. Sonst liegt sie fast ganz davor.
+      // Nachts steht sie immer seitlich, sonst wäre vom Mond nichts mehr zu sehen.
+      h += '<g transform="' + (art === 'leichtbewoelkt' || nacht ? 'translate(44 34) scale(0.86)' : 'translate(14 14) scale(1.12)') + '">';
+      if (art !== 'leichtbewoelkt' && art !== 'bewoelkt') {
+        // Tropfen und Flocken fallen hinter der Wolke hervor
+        for (i = 0; i < 4; i++) {
+          var x = -48 + i * 31;
+          var tief = i % 2 ? 66 : 58;
+          var flocke = art === 'schnee' || (art === 'schneeregen' && i % 2 === 1);
+          h += '<g class="' + (flocke ? 'flocke' : 'tropfen') + ' w' + (i + 1) + '">' + (flocke
+            ? linie('M' + (x - 9) + ' ' + tief + ' h18 M' + (x - 5) + ' ' + (tief - 8) + ' l10 16 M' + (x + 5) + ' ' + (tief - 8) + ' l-10 16', 4)
+            : linie('M' + (x + 6) + ' ' + (tief - 8) + ' l-10 22', 5)) + '</g>';
         }
       }
+      h += '<path d="' + WOLKE + '" fill="#ffffff" stroke="' + STIFT + '" stroke-width="6" stroke-linejoin="round"/>';
+      // Schraffur wie auf der Zeichnung des Hauses
+      h += linie(art === 'leichtbewoelkt'
+        ? 'M30 28 L52 -2 M46 30 L68 0 M62 30 L78 8'
+        : 'M-58 28 L-34 -4 M-40 30 L-10 -12 M-22 30 L14 -20 M-4 30 L32 -20 M14 30 L48 -18 M32 30 L64 -14 M50 30 L76 -6', 3);
       if (art === 'gewitter') {
-        h += '<path d="M12 30 L-14 68 L4 68 L-8 104 L34 58 L14 58 L28 30 Z" fill="' + ROT + '" stroke="' + PAPIER + '" stroke-width="5" stroke-linejoin="round"/>';
+        h += '<path class="blitz" d="M12 30 L-14 68 L4 68 L-8 104 L34 58 L14 58 L28 30 Z" fill="' + ROT + '" stroke="' + PAPIER + '" stroke-width="5" stroke-linejoin="round"/>';
       }
+      h += '</g>';
     }
-    return h + '</g>';
+    return '<svg class="wetterbild' + (art === 'nebel' ? '' : ' treibt') + '" viewBox="-150 -100 300 250" xmlns="http://www.w3.org/2000/svg">' + h + '</svg>';
   }
 
-  // Himmel über dem Haus: Tagesbogen, Sonne oder Mond, Wetter
+  // Himmel über dem Haus: Tagesbogen, Sonne oder Mond
   function svgHimmel(s, jetzt) {
     var auf = s.sonne.auf, unter = s.sonne.unter;
     var tag = jetzt >= auf && jetzt < unter;
@@ -418,15 +410,14 @@
         var lang = i % 2 ? 92 : 100;
         strahlen += 'M' + (Math.cos(w) * 76).toFixed(1) + ' ' + (Math.sin(w) * 76).toFixed(1) + ' L' + (Math.cos(w) * lang).toFixed(1) + ' ' + (Math.sin(w) * lang).toFixed(1);
       }
-      h += linie(strahlen, 7, ROT) + '<circle r="60" fill="' + ROT + '"/>';
-      h += wetterZeichnung(art) + '</g>';
+      h += linie(strahlen, 7, ROT) + '<circle r="60" fill="' + ROT + '"/></g>';
     } else {
       p = mitte;
       h += '<g transform="translate(' + p[0] + ' ' + p[1] + ')"><circle r="80" fill="' + PAPIER + '"/>';
       h += '<path d="M24 -56 A60 60 0 1 0 56 24 A46 46 0 1 1 24 -56 Z" fill="#ffffff" stroke="' + STIFT + '" stroke-width="6" stroke-linejoin="round"/>';
       if (art !== 'nebel') { h += linie('M-46 16 L-30 -30 M-38 32 L-14 -36 M-24 44 L-6 4 M-8 52 L2 30', 3); }
-      h += wetterZeichnung(art, true) + '</g>';
-      var sterne = [[372, 78, 12], [486, 42, 8], [800, 36, 8], [1168, 30, 11], [262, 150, 8]];
+      h += '</g>';
+      var sterne = [[372, 78, 12], [486, 42, 8], [738, 30, 8], [1168, 30, 11], [262, 150, 8]];
       for (i = 0; i < sterne.length; i++) {
         var a = sterne[i];
         h += linie('M' + (a[0] - a[2]) + ' ' + a[1] + ' h' + (2 * a[2]) + ' M' + a[0] + ' ' + (a[1] - a[2]) + ' v' + (2 * a[2]), 4);
@@ -500,14 +491,13 @@
     var a = solarAussage(s, jetzt);
     var h = '<div class="ansicht solar"><div class="solarfeld">';
     h += '<img class="haus" src="' + HAUS_BILD + '" alt="">';
-    h += '<div class="himmelfeld">' + svgHimmel(s, jetzt);
-    // Wetter: Schild neben der Sonne, auf der Seite mit mehr Platz
-    var w = s.wetter;
-    if (w && typeof w.grad === 'number') {
-      var p = sonnenbogen(tag ? (jetzt - s.sonne.auf) / (s.sonne.unter - s.sonne.auf) : 0.5);
+    // Sonne und Wetter: Die Wolke wandert mit der Sonne, das Schild steht daneben, auf der Seite mit mehr Platz
+    var w = s.wetter || {};
+    var p = sonnenbogen(tag ? (jetzt - s.sonne.auf) / (s.sonne.unter - s.sonne.auf) : 0.5);
+    h += '<div class="himmelfeld" data-x="' + Math.round(p[0]) + '" data-y="' + Math.round(p[1]) + '">' + svgHimmel(s, jetzt) + svgWetter(w.art, !tag);
+    if (typeof w.grad === 'number') {
       var wort = !tag && w.art === 'sonnig' ? 'klar' : w.text; // nachts scheint keine Sonne
-      h += '<div class="schild ' + (p[0] < 640 ? 'rechts' : 'links') + '" data-x="' + Math.round(p[0]) + '" data-y="' + Math.round(p[1]) + '">'
-        + zahl(w.grad, 0) + ' °C' + (wort ? ', ' + text(wort) : '') + '</div>';
+      h += '<div class="schild ' + (p[0] < 640 ? 'rechts' : 'links') + '"><b>' + zahl(w.grad, 0) + ' °C</b>' + (wort ? '<span>' + text(wort) + '</span>' : '') + '</div>';
     }
     h += '</div>';
     h += '<div class="saussage"><div class="skicker">Strom vom eigenen Dach</div>';
@@ -518,7 +508,7 @@
     h += svgVerlauf(s, jetzt);
 
     var karten = [];
-    if (typeof s.heuteKwh === 'number' && (s.heuteKwh > 0 || tag)) { karten.push(['Heute', s.heuteKwh]); }
+    if (s.heuteKwh > 0) { karten.push(['Heute', s.heuteKwh]); } // Fronius meldet am Morgen noch lange 0
     if (typeof s.monatKwh === 'number') { karten.push([MONATE[o.getUTCMonth()], s.monatKwh]); }
     if (typeof s.jahrKwh === 'number') { karten.push(['Jahr ' + o.getUTCFullYear(), s.jahrKwh]); }
     if (typeof s.gesamtKwh === 'number') { karten.push(['Seit Inbetriebnahme', s.gesamtKwh]); }
@@ -531,16 +521,24 @@
     return h + '</div></div>';
   }
 
-  // Setzt das Wetterschild neben die Sonne. Die Lage steht in Einheiten der Zeichnung (1'232 breit).
+  // Setzt das Wetter vor die Sonne und das Wetterschild daneben. Die Lage steht in Einheiten der Zeichnung (1'232 breit).
   function setzeSchild(ebene) {
-    var schild = ebene.querySelector('.schild');
     var feld = ebene.querySelector('.himmelfeld');
-    if (!schild || !feld) { return; }
+    if (!feld) { return; }
     var f = feld.offsetWidth / 1232;
-    var x = schild.getAttribute('data-x') * f;
-    var abstand = 140 * f;
-    schild.style.top = Math.round(schild.getAttribute('data-y') * f - schild.offsetHeight / 2) + 'px';
-    schild.style.left = Math.round(schild.className.indexOf('rechts') >= 0 ? x + abstand : x - abstand + 26 * f - schild.offsetWidth) + 'px';
+    var x = +feld.getAttribute('data-x'), y = +feld.getAttribute('data-y');
+    var bild = ebene.querySelector('.wetterbild');
+    if (bild) {
+      bild.style.left = Math.round((x - 150) * f) + 'px';
+      bild.style.top = Math.round((y - 100) * f) + 'px';
+      bild.style.width = Math.round(300 * f) + 'px';
+      bild.style.height = Math.round(250 * f) + 'px';
+    }
+    var schild = ebene.querySelector('.schild');
+    if (!schild) { return; }
+    // Steht die Sonne tief, bleibt das Schild höher als sie: Sonst würde es das Dach zudecken
+    schild.style.top = Math.round(Math.min(y * f - schild.offsetHeight / 2, 204 * f - schild.offsetHeight)) + 'px';
+    schild.style.left = Math.round(schild.className.indexOf('rechts') >= 0 ? (x + 154) * f : (x - 126) * f - schild.offsetWidth) + 'px';
     // Punkte des Sonnenbogens hinter dem Schild oder knapp daneben verschwinden, ebenso einzelne Punkte,
     // die zwischen Schild und Sonne übrig bleiben
     var links = schild.offsetLeft / f - 16, rechts = links + schild.offsetWidth / f + 32;
@@ -681,8 +679,8 @@
   // Die Solar-Seite ist immer im hellen Wallimann-Design, auch wenn für die Begrüssung ein anderes gewählt ist.
   function setzeRahmen(folie, ohneBild) {
     var k = 'rahmen';
-    if (folie && folie.art === 'news') { k = 'rahmen voll vnews' + (ohneBild ? ' vrot' : ''); }
-    if (folie && folie.art === 'agenda') { k = 'rahmen voll vagenda'; }
+    if (folie && folie.art === 'news') { k = 'rahmen voll ' + (ohneBild ? 'vblau' : 'vnews'); }
+    if (folie && folie.art === 'agenda') { k = 'rahmen voll vblau'; }
     if (folie && folie.art === 'solar') { k = 'rahmen vsolar'; }
     if (folie && folie.art === 'standard') { k = 'rahmen vstandard'; }
     if (el('rahmen').className !== k) { el('rahmen').className = k; }
@@ -706,7 +704,7 @@
       setzeRahmen(folie, !!neu.querySelector('.ohnebild'));
       // Die Seite steht ab jetzt ihre volle Zeit, auch wenn das Laden des Bildes gedauert hat
       naechsterWechsel = laufzeit() + standzeitMs;
-      zeigeBalken();
+      zeigeLeiste();
       // Die alte Ebene leeren, sobald sie ausgeblendet ist. Hat unterdessen die nächste Seite begonnen, steht
       // deren Inhalt schon in dieser Ebene (sie wartet vielleicht noch auf ihr Bild) und muss bleiben.
       window.setTimeout(function () { if (lauf === ebenenLauf && alt.className === 'ebene') { alt.innerHTML = ''; } }, 1500);
@@ -768,45 +766,15 @@
     }
   }
 
-  // Zu welchem Block die laufende Seite gehört: { anzahl, stelle }. Ein Block sind die News samt der Agenda
-  // oder der Solar-Seite danach. Laufen sehr viele News hintereinander, wird der Block geteilt.
-  function block() {
-    if (modus === 'begruessung') { return { anzahl: folien.length, stelle: position }; }
-    var von = position, bis = position;
-    var neuerBlock = function (i) { return folien[i].art === 'news' && folien[i - 1].art !== 'news'; };
-    while (von > 0 && !neuerBlock(von)) { von--; }
-    while (bis < folien.length - 1 && !neuerBlock(bis + 1)) { bis++; }
-    var anzahl = bis - von + 1;
-    var stelle = position - von;
-    if (anzahl > BALKEN_MAX) {
-      var teil = Math.ceil(anzahl / Math.ceil(anzahl / BALKEN_MAX));
-      var davor = Math.floor(stelle / teil) * teil;
-      anzahl = Math.min(teil, anzahl - davor);
-      stelle -= davor;
-    }
-    return { anzahl: anzahl, stelle: stelle };
-  }
-
-  // Der Balken unten, wie auf den News-Bildschirmen in Bus und Poststelle: ein Abschnitt pro Seite. Der
-  // laufende Abschnitt füllt sich, solange die Seite steht. Bei einer einzigen Seite gibt es keinen Balken.
-  function zeigeBalken() {
-    var feld = el('balken');
-    var h = '';
-    var i;
-    var b = folien.length > 1 ? block() : { anzahl: 0 };
-    for (i = 0; i < b.anzahl; i++) {
-      h += '<div class="abschnitt' + (i < b.stelle ? ' fertig' : '') + '"><div class="fuellung"></div></div>';
-    }
-    feld.innerHTML = h;
-    if (!h) { return; }
-    var breite = (feld.offsetWidth - BALKEN_LUECKE * (b.anzahl - 1)) / b.anzahl;
-    for (i = 0; i < b.anzahl; i++) {
-      feld.childNodes[i].style.left = Math.round(i * (breite + BALKEN_LUECKE)) + 'px';
-      feld.childNodes[i].style.width = Math.round(breite) + 'px';
-    }
-    var laeuft = feld.childNodes[b.stelle].firstChild;
-    if (laeuft.offsetWidth) { // das Lesen der Breite sorgt dafür, dass die Füllung bei null beginnt
-      var s = laeuft.style;
+  // Die Zeitleiste unten läuft einmal von links nach rechts durch, solange die Seite steht. Ist sie voll,
+  // kommt die nächste Seite. Bei einer einzigen Seite gibt es keine Leiste.
+  function zeigeLeiste() {
+    var feld = el('leiste');
+    feld.innerHTML = folien.length > 1 ? '<div class="lauf"></div>' : '';
+    feld.className = folien.length > 1 ? 'leiste an' : 'leiste';
+    var lauf = feld.firstChild;
+    if (lauf && lauf.offsetWidth) { // das Lesen der Breite sorgt dafür, dass die Leiste bei null beginnt
+      var s = lauf.style;
       s.webkitTransition = '-webkit-transform ' + standzeitMs + 'ms linear';
       s.transition = 'transform ' + standzeitMs + 'ms linear';
       s.webkitTransform = 'scaleX(1)';

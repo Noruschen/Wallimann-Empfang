@@ -1,8 +1,8 @@
 // Baustein «Solar.web»: liest die Werte der Solaranlage über den Präsentations-Link von Fronius.
 //
 // Fronius bietet mit Solar.web Premium eine Seite für Bildschirme an («PublicDisplay»). Sie lässt sich
-// nicht in eine andere Seite einbetten. Darum fragt der Server dieselben vier Datenadressen ab, die
-// auch jene Seite benutzt, und die Anzeige zeichnet die Werte in der Gestaltung von Wallimann.
+// nicht in eine andere Seite einbetten. Darum fragt der Server drei der Datenadressen ab, die auch
+// jene Seite benutzt, und die Anzeige zeichnet die Werte in der Gestaltung von Wallimann.
 //
 // Zwei Dinge sind wichtig:
 //   1. Der Link enthält einen geheimen Teil («token»). Er steht nie im Code, nie in einer
@@ -30,7 +30,7 @@ export function leseSolarwebLink(link) {
   }
 }
 
-// Die vier Datenadressen. «sprache» bestimmt, wie Fronius Zahlen und Texte schreibt:
+// Die drei Datenadressen. «sprache» bestimmt, wie Fronius Zahlen und Texte schreibt:
 // Bei der Produktion kommen die Zahlen als Text, darum immer in derselben Schreibweise (294.80).
 // Beim Wetter kommen die Zahlen als Zahlen, und der Text soll deutsch sein.
 export function solarwebAdressen(teil) {
@@ -38,7 +38,6 @@ export function solarwebAdressen(teil) {
   return {
     jetzt: { url: `${BASIS}/ActualData/GetCompareDataForPublicDisplay?PublicDisplayToken=${t}`, sprache: 'en-US' },
     produktion: { url: `${BASIS}/PvSystems/GetPvSystemProductionsAndEarningsForPublicDisplay?token=${t}`, sprache: 'en-US' },
-    verlauf: { url: `${BASIS}/Chart/GetWidgetChartForPublicDisplay?publicDisplayToken=${t}`, sprache: 'en-US' },
     wetter: { url: `${BASIS}/PvSystems/GetWeatherWidgetDataForPublicDisplay?publicDisplayToken=${t}`, sprache: 'de-CH,de;q=0.9' },
   };
 }
@@ -93,27 +92,21 @@ export function leseProduktion(json) {
   return aus;
 }
 
-function punkt(p) {
-  const x = Array.isArray(p) ? p[0] : p && p.x;
-  const y = Array.isArray(p) ? p[1] : p && p.y;
-  return typeof x === 'number' && Number.isFinite(x) && typeof y === 'number' && Number.isFinite(y) ? [x, y] : null;
-}
+// Der Tagesverlauf entsteht aus den eigenen Messungen der Leistung, je 10 Minuten ein Punkt mit dem Mittelwert:
+// [Zeitpunkt in Millisekunden, kW, Anzahl Messungen]. Die Kurve von Fronius taugt dafür nicht: Am 29.12.2026 kam
+// sie über eine halbe Stunde verspätet, und ihre Uhrzeiten lagen knapp zwei Stunden daneben (Strom vor Sonnenaufgang).
+const ABSCHNITT_MS = 10 * 60 * 1000;
 
-// Verlauf der Leistung zwischen zwei Zeitpunkten als Liste [Millisekunden, kW], höchstens maxPunkte.
-// Solange es heute noch keine Werte gibt, fehlt die Kurve in der Antwort: Das ergibt eine leere Liste.
-export function leseVerlauf(json, vonMs, bisMs, maxPunkte = 96) {
-  const chart = json && json.chart;
-  if (!chart || typeof chart !== 'object') throw unbekannt('den Tagesverlauf');
-  const kurve = Array.isArray(chart.series) ? chart.series.find((s) => s && Array.isArray(s.data) && s.data.length > 1) : null;
-  if (!kurve) return [];
-  const punkte = kurve.data.map(punkt)
-    .filter((p) => p && p[0] >= vonMs && p[0] <= bisMs)
-    .sort((a, b) => a[0] - b[0])
-    .map(([x, y]) => [x, Math.round(Math.max(0, y)) / 1000]);
-  const schritt = Math.ceil(punkte.length / maxPunkte);
-  if (schritt <= 1) return punkte;
-  // Ausdünnen, der letzte Punkt bleibt erhalten
-  return punkte.filter((_, i) => i % schritt === 0 || i === punkte.length - 1);
+// Fügt eine Messung an. Punkte von vor «beginn» (Mitternacht) und Punkte in anderer Form fallen weg.
+export function ergaenzeVerlauf(punkte, zeit, kw, beginn) {
+  const liste = (Array.isArray(punkte) ? punkte : [])
+    .filter((p) => Array.isArray(p) && p.length === 3 && p[0] >= beginn && p[0] < zeit);
+  const abschnitt = (ms) => Math.floor(ms / ABSCHNITT_MS);
+  const letzter = liste[liste.length - 1];
+  if (!letzter || abschnitt(letzter[0]) !== abschnitt(zeit)) return [...liste, [zeit, kw, 1]];
+  const [ms, wert, anzahl] = letzter;
+  const mittel = (alt, neu) => (alt * anzahl + neu) / (anzahl + 1);
+  return [...liste.slice(0, -1), [Math.round(mittel(ms, zeit)), Math.round(mittel(wert, kw) * 1000) / 1000, anzahl + 1]];
 }
 
 // Ordnet die Wettersymbole von Fronius (zum Beispiel «cloud_sun» oder «cloud_rain») einer Zeichnung zu

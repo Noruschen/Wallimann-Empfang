@@ -5,7 +5,7 @@
   Farben und Schriften stammen von der Vorschau der neuen Wallimann-Website.
 
   Aufbau wie auf den News-Bildschirmen in Bus und Poststelle: oben links das Zeichen des Absenders,
-  oben rechts immer an derselben Stelle Datum und Uhrzeit, unten der Balken mit einem Abschnitt pro Seite.
+  oben rechts immer an derselben Stelle Datum und Uhrzeit, unten die Zeitleiste, die auf jeder Seite einmal durchläuft.
 
   Vier Designs für die Begrüssung, wählbar in den Einstellungen:
     d1 «Papier»       hell, ruhig, wie die Website (Standard)
@@ -159,35 +159,27 @@ body {
   overflow: hidden;
 }
 
-/* Balken unten: ein Abschnitt pro Seite, der laufende füllt sich rot */
-.balken {
+/* Zeitleiste unten: Sie läuft auf jeder Seite einmal durch. Ist sie voll, kommt die nächste Seite. */
+.leiste {
+  display: none;
   position: absolute;
   left: 80px;
   bottom: 36px;
   width: 1760px;
   height: 12px;
+  background: #d9d5cc;
   z-index: 3;
 }
-.abschnitt {
-  position: absolute;
-  top: 0;
-  height: 12px;
-  background: #d9d5cc;
-  overflow: hidden;
-}
-.fuellung {
-  position: absolute;
-  left: 0;
-  top: 0;
+.leiste.an { display: block; }
+.lauf {
   width: 100%;
-  height: 12px;
+  height: 100%;
   background: #d10a11;
   -webkit-transform-origin: 0 0;
   transform-origin: 0 0;
   -webkit-transform: scaleX(0);
   transform: scaleX(0);
 }
-.abschnitt.fertig .fuellung { -webkit-transform: scaleX(1); transform: scaleX(1); }
 
 /* ---------- Begrüssung ---------- */
 .begruessung .mitte {
@@ -291,10 +283,11 @@ body {
 .news .bildfeld { overflow: hidden; }
 .news .bild {
   background-repeat: no-repeat;
-  background-position: center 30%;
+  background-position: center 15%;
   background-size: cover;
 }
-.news .bild.ganz { background-position: center center; }
+.news .bild.ganz { background-position: center 25%; } /* etwas höher, damit der Text weniger vom Bild verdeckt */
+.hoch .news .bild.ganz { background-position: center center; }
 /* Dunkler Verlauf unter Text und Uhr, damit beides auch auf hellen Bildern lesbar ist */
 .news .verlauf {
   background: -webkit-linear-gradient(bottom, rgba(0,0,0,0.9) 0%, rgba(0,0,0,0.76) 24%, rgba(0,0,0,0.5) 43%, rgba(0,0,0,0.12) 60%, rgba(0,0,0,0) 70%, rgba(0,0,0,0) 78%, rgba(0,0,0,0.34) 92%, rgba(0,0,0,0.55) 100%);
@@ -356,11 +349,10 @@ body {
   text-shadow: 0 2px 26px rgba(0,0,0,0.55);
   word-wrap: break-word;
 }
-/* Artikel ohne Bild: roter Grund */
-.news.ohnebild { background: #E30613; }
+/* Artikel ohne Bild: ruhig auf dem Blau der Agenda */
+.news.ohnebild { background: #C0D6FF; }
 .news.ohnebild .hinten, .news.ohnebild .dunkel, .news.ohnebild .bildfeld, .news.ohnebild .verlauf { display: none; }
-.news.ohnebild .mzeichen { width: 76px; padding: 12px; background: #ffffff; border-radius: 12px; }
-.news.ohnebild .rubrik { background: #ffffff; color: #E30613; }
+.news.ohnebild .text { color: #1d1d1b; }
 .news.ohnebild .titel, .news.ohnebild .meta { text-shadow: none; }
 
 /* ---------- Agenda ----------
@@ -473,16 +465,13 @@ body {
 /* Kopfzeile über News und Agenda: durchsichtig, ohne Logo, nur Datum und Uhrzeit */
 .rahmen.voll .kopf { background-color: transparent; border-bottom-color: transparent; }
 .rahmen.voll .logo { opacity: 0; }
-.rahmen.voll .fuellung { background: #E30613; }
-.rahmen.voll .abschnitt { background: rgba(255,255,255,0.8); }
-.rahmen.vagenda .abschnitt { background: #ffffff; }
-.rahmen.vrot .abschnitt { background: rgba(255,255,255,0.35); }
-.rahmen.vrot .fuellung { background: #ffffff; }
+.rahmen.voll .lauf { background: #E30613; }
+.rahmen.voll .leiste { background: rgba(255,255,255,0.5); }
+.rahmen.vblau .leiste { background: #ffffff; }
 /* Ein weicher dunkler Hof hält Datum und Uhrzeit auch auf sehr hellen Bildern lesbar */
 .rahmen.vnews .datum { color: #ffffff; text-shadow: 0 0 16px rgba(0,0,0,0.8), 0 0 5px rgba(0,0,0,0.6); }
 .rahmen.vnews .zeit { color: #ffffff; text-shadow: 0 0 22px rgba(0,0,0,0.75), 0 0 7px rgba(0,0,0,0.5); }
-.rahmen.vrot .datum, .rahmen.vrot .zeit { text-shadow: none; }
-.rahmen.vagenda .datum, .rahmen.vagenda .zeit { color: #1d1d1b; text-shadow: none; }
+.rahmen.vblau .datum, .rahmen.vblau .zeit { color: #1d1d1b; text-shadow: none; }
 
 /* ---------- Solar-Seite ----------
    Gestaltung wie auf der Wallimann-Website: Papiergrund, Bleistiftzeichnung, rote Handschrift, fette
@@ -589,18 +578,82 @@ body {
   font-weight: 400;
   fill: #1d1d1b;
 }
-/* Beschriftung in der Zeichnung, wie auf der Wallimann-Website */
+/* Wetter vor der Sonne. Lage und Grösse setzt anzeige.js (setzeSchild). Die Wolke treibt leicht hin und
+   her, Regen und Schnee fallen, Nebel zieht. Fernseher, die das nicht können, zeigen das Bild ruhig. */
+.wetterbild { position: absolute; overflow: visible; }
+.treibt {
+  -webkit-animation: treiben 7s ease-in-out infinite alternate;
+  animation: treiben 7s ease-in-out infinite alternate;
+}
+@-webkit-keyframes treiben { from { -webkit-transform: translate(-9px, 1px); } to { -webkit-transform: translate(9px, -2px); } }
+@keyframes treiben { from { transform: translate(-9px, 1px); } to { transform: translate(9px, -2px); } }
+.schwade {
+  -webkit-animation: ziehen 6s ease-in-out infinite alternate;
+  animation: ziehen 6s ease-in-out infinite alternate;
+}
+.schwade.w2 { -webkit-animation-direction: alternate-reverse; animation-direction: alternate-reverse; }
+@-webkit-keyframes ziehen { from { -webkit-transform: translate(-9px, 0); } to { -webkit-transform: translate(9px, 0); } }
+@keyframes ziehen { from { transform: translate(-9px, 0); } to { transform: translate(9px, 0); } }
+.tropfen {
+  -webkit-animation: fallen 1.3s linear infinite;
+  animation: fallen 1.3s linear infinite;
+}
+.flocke {
+  -webkit-animation: schweben 3.6s linear infinite;
+  animation: schweben 3.6s linear infinite;
+}
+.tropfen.w2 { -webkit-animation-delay: -0.8s; animation-delay: -0.8s; }
+.tropfen.w3 { -webkit-animation-delay: -0.4s; animation-delay: -0.4s; }
+.tropfen.w4 { -webkit-animation-delay: -1.1s; animation-delay: -1.1s; }
+.flocke.w2 { -webkit-animation-delay: -2.2s; animation-delay: -2.2s; }
+.flocke.w3 { -webkit-animation-delay: -1.1s; animation-delay: -1.1s; }
+.flocke.w4 { -webkit-animation-delay: -3s; animation-delay: -3s; }
+@-webkit-keyframes fallen {
+  from { -webkit-transform: translate(12px, -26px); opacity: 1; }
+  70% { opacity: 1; }
+  to { -webkit-transform: translate(-10px, 24px); opacity: 0; }
+}
+@keyframes fallen {
+  from { transform: translate(12px, -26px); opacity: 1; }
+  70% { opacity: 1; }
+  to { transform: translate(-10px, 24px); opacity: 0; }
+}
+@-webkit-keyframes schweben {
+  from { -webkit-transform: translate(0, -28px); opacity: 1; }
+  50% { -webkit-transform: translate(7px, 0); opacity: 1; }
+  80% { opacity: 1; }
+  to { -webkit-transform: translate(-3px, 28px); opacity: 0; }
+}
+@keyframes schweben {
+  from { transform: translate(0, -28px); opacity: 1; }
+  50% { transform: translate(7px, 0); opacity: 1; }
+  80% { opacity: 1; }
+  to { transform: translate(-3px, 28px); opacity: 0; }
+}
+/* Wetterschild: Temperatur gross, darunter das Wetter. Die eckige Ecke zeigt zur Sonne wie bei einer Sprechblase. */
 .schild {
   position: absolute;
-  font-family: "Architects Daughter", "Bradley Hand", "Segoe Print", cursive;
-  font-size: 34px;
-  line-height: 1.2;
-  color: #1d1d1b;
+  padding: 10px 28px 12px;
   background: #ffffff;
   border: 2px solid #1d1d1b;
-  border-radius: 30px;
-  padding: 6px 24px 8px;
+  border-radius: 34px 34px 34px 8px;
+  color: #1d1d1b;
   white-space: nowrap;
+}
+.schild.links { border-radius: 34px 34px 8px 34px; }
+.schild b {
+  display: block;
+  font-family: "Nunito", "Arial Rounded MT Bold", "Trebuchet MS", Arial, sans-serif;
+  font-size: 60px;
+  font-weight: 900;
+  line-height: 64px;
+  letter-spacing: -1px;
+}
+.schild span {
+  display: block;
+  font-family: "Architects Daughter", "Bradley Hand", "Segoe Print", cursive;
+  font-size: 36px;
+  line-height: 42px;
 }
 .skarten {
   position: absolute;
@@ -692,8 +745,8 @@ body {
 
 /* ================= Design 2 «Rot» ================= */
 .d2 .kopf { border-bottom: 0; }
-.d2 .rahmen .abschnitt { background: rgba(255,255,255,0.35); }
-.d2 .rahmen .fuellung { background: #ffffff; }
+.d2 .leiste { background: rgba(255,255,255,0.35); }
+.d2 .lauf { background: #ffffff; }
 .d2 .begruessung { background: #d10a11; }
 .d2 .begruessung .gruss { color: #ffffff; }
 .d2 .begruessung .firma { color: #ffffff; }
@@ -707,8 +760,8 @@ body {
 .d3 .logo { background: #ffffff; border-radius: 14px; padding: 12px 20px; top: 21px; }
 .d3 .datum { color: #b9b5ac; }
 .d3 .zeit { color: #ffffff; }
-.d3 .rahmen .abschnitt { background: #3a3937; }
-.d3 .rahmen .fuellung { background: #ff3b42; }
+.d3 .leiste { background: #3a3937; }
+.d3 .lauf { background: #ff3b42; }
 .d3 .begruessung .gruss { color: #ff3b42; }
 .d3 .begruessung .firma, .d3 .begruessung .besuch { color: #ffffff; }
 .d3 .standard .gross { background: #ffffff; border-radius: 30px; padding: 50px 70px; left: 390px; top: 250px; }
@@ -742,8 +795,7 @@ body {
 .hoch .zeit { font-size: 80px; }
 .hoch .flaeche { top: 192px; width: 1080px; height: 1728px; }
 .hoch .ebene, .hoch .ansicht { width: 1080px; height: 1728px; }
-.hoch .balken { left: 60px; bottom: 44px; width: 960px; height: 14px; }
-.hoch .abschnitt, .hoch .fuellung { height: 14px; }
+.hoch .leiste { left: 60px; bottom: 44px; width: 960px; height: 14px; }
 
 /* Begrüssung */
 .hoch .begruessung .mitte { left: 70px; width: 940px; top: 43%; }
@@ -769,7 +821,7 @@ body {
 .hoch .solar .verlauf { left: 55px; top: 1078px; width: 970px; height: 260px; }
 .hoch .solar .verlauf text { font-size: 28px; }
 .hoch .solar .verlauf .titel2 { font-size: 31px; }
-.hoch .schild { font-size: 36px; }
+.hoch .schild span { font-size: 38px; line-height: 44px; }
 .hoch .skarten { left: 60px; top: 1342px; width: 960px; height: 276px; }
 .hoch .skarten .skarte { width: 464px; height: 126px; }
 .hoch .skarten.n4 .s2, .hoch .skarten.n3 .s2, .hoch .skarten.n2 .s2 { left: 492px; }
@@ -814,7 +866,6 @@ body {
 .hoch .news .rubrik { font-size: 40px; line-height: 48px; }
 .hoch .news .meta { font-size: 40px; line-height: 62px; }
 .hoch .news .titel { font-size: 120px; line-height: 1.08; margin-top: 30px; }
-.hoch .news.ohnebild .mzeichen { width: 84px; }
 .hoch .news.ohnebild .text { top: 620px; }
 
 .hoch .agenda .atitel { left: 212px; top: 66px; font-size: 88px; }

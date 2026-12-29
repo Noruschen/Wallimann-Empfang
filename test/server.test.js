@@ -973,7 +973,6 @@ describe('Solarwerte von Fronius Solar.web', () => {
         Productions: { Total: '251.34', TotalUnit: 'MWh', Month: '742.30', MonthUnit: 'kWh', Year: '24.18', YearUnit: 'MWh', Today: '12.40', TodayUnit: 'kWh' },
         Earnings: { IsoCurrency: 'CHF', Total: '25,134.00', Month: '74.23', Year: '2,418.00', Today: '1.24' },
       } },
-      GetWidgetChartForPublicDisplay: { chart: { series: [{ data: [[START - 60 * MIN, 2000], [START - 30 * MIN, 9500], [START - 5 * MIN, 15250]] }] }, hasMeter: false },
       GetWeatherWidgetDataForPublicDisplay: { data: { Current: { Temperature: { Value: 4.0, Unit: '°C' }, TextSummary: 'wolkig', Image: 'cloud_sun' }, Forecast: [] } },
       ...teile,
     };
@@ -998,11 +997,11 @@ describe('Solarwerte von Fronius Solar.web', () => {
     await taktSolar(abruf);
     const s = (await anzeige(mitLink)).inhalt.solar;
     assert.deepEqual([s.leistungKw, s.heuteKwh, s.monatKwh, s.jahrKwh, s.gesamtKwh], [18.432, 12.4, 742.3, 24180, 251340]);
-    assert.deepEqual(s.verlauf, [[START - 60 * MIN, 2], [START - 30 * MIN, 9.5], [START - 5 * MIN, 15.25]]);
+    assert.deepEqual(s.verlauf, [[START, 18.432]]); // die erste Messung des Tages
     assert.deepEqual(s.wetter, { grad: 4, art: 'leichtbewoelkt', text: 'wolkig' });
     assert.equal(s.beispiel, false);
     assert.equal(s.herkunft, 'Fronius Solar.web');
-    assert.equal(abruf.aufrufe.length, 4);
+    assert.equal(abruf.aufrufe.length, 3);
     assert.equal(abruf.aufrufe.find((a) => a.name.includes('Productions')).sprache, 'en-US');
     assert.match(abruf.aufrufe.find((a) => a.name.includes('Weather')).sprache, /^de/);
   });
@@ -1018,13 +1017,27 @@ describe('Solarwerte von Fronius Solar.web', () => {
     assert.ok(abruf.aufrufe.every((a) => !/wallimann/i.test(a.kennung)));
   });
 
-  test('Takt: Leistung alle 3 Minuten, Produktion und Verlauf alle 15, Wetter jede Stunde', async () => {
+  test('Takt: Leistung alle 3 Minuten, Produktion alle 15, Wetter jede Stunde', async () => {
     const abruf = solarweb();
     for (let min = 0; min <= 60; min++) { setzeZeit(START + min * MIN); await taktSolar(abruf); }
     assert.equal(abruf.anzahl('Compare'), 21);
     assert.equal(abruf.anzahl('Productions'), 5);
-    assert.equal(abruf.anzahl('Chart'), 5);
     assert.equal(abruf.anzahl('Weather'), 2);
+  });
+
+  test('der Verlauf entsteht aus den eigenen Messungen und bleibt am Abend stehen', async () => {
+    let watt = 0;
+    const abruf = solarweb({ GetCompareDataForPublicDisplay: () => (watt === null ? { IsOnline: false } : { IsOnline: true, P_PV: watt }) });
+    const um = (stunde, minute) => Date.UTC(2026, 10, 25, stunde - 1, minute);
+    for (let min = 0; min < 30; min++) { watt = min * 100; setzeZeit(um(12, min)); await taktSolar(abruf); }
+    // Gemessen wird alle 3 Minuten. Je 10 Minuten steht ein Punkt mit dem Mittelwert da.
+    const kurve = [[um(12, 0) + 4.5 * MIN, 0.45], [um(12, 15), 1.5], [um(12, 24), 2.4]];
+    assert.deepEqual((await anzeige(mitLink)).inhalt.solar.verlauf, kurve);
+    watt = null; // nach Sonnenuntergang ist die Anlage offline
+    for (const [stunde, minute] of [[17, 0], [18, 30], [18, 57]]) { setzeZeit(um(stunde, minute)); await taktSolar(abruf); }
+    const s = (await anzeige(mitLink)).inhalt.solar;
+    assert.equal(s.leistungKw, null);
+    assert.deepEqual(s.verlauf, kurve);
   });
 
   test('ausserhalb der Betriebszeit gibt es keine Abrufe, 10 Minuten vorher beginnen sie', async () => {
@@ -1032,9 +1045,9 @@ describe('Solarwerte von Fronius Solar.web', () => {
     const um = async (tag, stunde, minute) => { setzeZeit(Date.UTC(2026, 10, tag, stunde - 1, minute)); await taktSolar(abruf); return abruf.aufrufe.length; };
     assert.equal(await um(26, 3, 0), 0);
     assert.equal(await um(26, 6, 49), 0);
-    assert.equal(await um(26, 6, 50), 4);
-    assert.equal(await um(26, 19, 0), 4);  // Betriebsschluss
-    assert.equal(await um(28, 12, 0), 4);  // Samstag
+    assert.equal(await um(26, 6, 50), 3);
+    assert.equal(await um(26, 19, 0), 3);  // Betriebsschluss
+    assert.equal(await um(28, 12, 0), 3);  // Samstag
   });
 
   test('ist die Quelle nicht Solar.web, wird nichts geholt', async () => {
@@ -1047,7 +1060,7 @@ describe('Solarwerte von Fronius Solar.web', () => {
 
   test('nachts ist die Anlage offline: keine Leistung, die Produktion bleibt, kein Hinweis auf einen Fehler', async () => {
     setzeZeit(Date.UTC(2026, 10, 25, 6, 5)); // 07:05, vor Sonnenaufgang
-    await taktSolar(solarweb({ GetCompareDataForPublicDisplay: { IsOnline: false }, GetWidgetChartForPublicDisplay: { chart: {}, hasMeter: false } }));
+    await taktSolar(solarweb({ GetCompareDataForPublicDisplay: { IsOnline: false } }));
     const s = (await anzeige(mitLink)).inhalt.solar;
     assert.equal(s.leistungKw, null);
     assert.equal(s.gesamtKwh, 251340);
@@ -1064,12 +1077,12 @@ describe('Solarwerte von Fronius Solar.web', () => {
     await taktSolar(solarweb({ GetPvSystemProductionsAndEarningsForPublicDisplay: new Response('weg', { status: 500 }) }));
     const s = (await anzeige(mitLink)).inhalt.solar;
     assert.deepEqual([s.leistungKw, s.heuteKwh, s.jahrKwh], [18.432, null, null]);
-    assert.deepEqual(s.verlauf, []);
+    assert.deepEqual(s.verlauf, [[jetzt(), 18.432]]); // auch der Verlauf beginnt neu
   });
 
   test('abgelaufener Link: die Statusseite sagt es, nach 10 Minuten entfällt die Solar-Seite, News laufen weiter', async () => {
     await taktSolar(solarweb());
-    const zu = solarweb(Object.fromEntries(['GetCompareDataForPublicDisplay', 'GetPvSystemProductionsAndEarningsForPublicDisplay', 'GetWidgetChartForPublicDisplay', 'GetWeatherWidgetDataForPublicDisplay']
+    const zu = solarweb(Object.fromEntries(['GetCompareDataForPublicDisplay', 'GetPvSystemProductionsAndEarningsForPublicDisplay', 'GetWeatherWidgetDataForPublicDisplay']
       .map((n) => [n, new Response('<html>403</html>', { status: 403 })])));
     setzeZeit(START + 3 * MIN); await taktSolar(zu);
     assert.ok((await anzeige(mitLink)).inhalt.solar); // die letzten Werte sind noch frisch genug

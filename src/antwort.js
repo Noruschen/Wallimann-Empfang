@@ -65,15 +65,15 @@ const zahlOderNull = (w) => (typeof w === 'number' && Number.isFinite(w) ? w : n
 // Werte von Fronius Solar.web: jeder Teil (Leistung, Produktion, Verlauf, Wetter) hat sein eigenes Alter.
 function solarwebWerte(s, jetzt) {
   const frisch = (teil, maxAlterMs) => (teil && typeof teil.zeit === 'number' && jetzt - teil.zeit <= maxAlterMs ? teil : null);
-  const gleicherTag = (teil) => teil && tagKennung(teil.zeit) === tagKennung(jetzt);
+  const gleicherTag = (teil) => teil && typeof teil.zeit === 'number' && tagKennung(teil.zeit) === tagKennung(jetzt);
   const p = frisch(s.produktion, SOLAR_PRODUKTION_MAX_ALTER_MS);
-  const v = frisch(s.verlauf, SOLAR_PRODUKTION_MAX_ALTER_MS);
+  const v = s.verlauf; // bleibt auch abends stehen, wenn keine neuen Messungen mehr dazukommen
   const w = frisch(s.wetter, WETTER_MAX_ALTER_MS);
   return {
     leistungKw: s.jetzt.online ? zahlOderNull(s.jetzt.leistungKw) : null,
     // Produktion von gestern Abend hiesse am Morgen fälschlich «Heute»: nur Zahlen vom selben Tag
     ...(gleicherTag(p) ? { heuteKwh: p.heuteKwh, monatKwh: p.monatKwh, jahrKwh: p.jahrKwh, gesamtKwh: p.gesamtKwh } : {}),
-    verlauf: gleicherTag(v) && Array.isArray(v.punkte) ? v.punkte : [],
+    verlauf: gleicherTag(v) && Array.isArray(v.punkte) ? v.punkte.map(([ms, kw]) => [ms, kw]) : [],
     wetter: w ? { grad: zahlOderNull(w.grad), art: w.art ?? null, text: w.text ?? null } : null,
     herkunft: 'Fronius Solar.web',
   };

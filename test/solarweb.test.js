@@ -4,7 +4,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  leseSolarwebLink, solarwebAdressen, leseZahl, leseJetzt, leseProduktion, leseVerlauf, wetterArt, leseWetter,
+  leseSolarwebLink, solarwebAdressen, leseZahl, leseJetzt, leseProduktion, ergaenzeVerlauf, wetterArt, leseWetter,
 } from '../src/lib/solarweb.js';
 import { sonnenzeiten } from '../src/lib/sonne.js';
 
@@ -26,9 +26,9 @@ describe('Präsentations-Link', () => {
     ]) assert.equal(leseSolarwebLink(falsch), null, String(falsch));
   });
 
-  test('alle vier Datenadressen liegen bei Solar.web, die Zahlen kommen in fester Schreibweise', () => {
+  test('alle drei Datenadressen liegen bei Solar.web, die Zahlen kommen in fester Schreibweise', () => {
     const a = solarwebAdressen(KENNUNG);
-    assert.deepEqual(Object.keys(a), ['jetzt', 'produktion', 'verlauf', 'wetter']);
+    assert.deepEqual(Object.keys(a), ['jetzt', 'produktion', 'wetter']);
     for (const { url } of Object.values(a)) {
       assert.equal(new URL(url).origin, 'https://www.solarweb.com');
       assert.ok(url.endsWith('=' + KENNUNG));
@@ -85,32 +85,31 @@ describe('Aktuelle Leistung', () => {
   });
 });
 
-describe('Tagesverlauf', () => {
-  const VON = Date.UTC(2026, 11, 28, 23);
-  const BIS = VON + 12 * 3600000;
+describe('Tagesverlauf aus den eigenen Messungen', () => {
+  const MIN = 60000;
+  const TAG = Date.UTC(2026, 11, 28, 23); // Mitternacht in Zürich
+  const NEUN = TAG + 9 * 60 * MIN;
 
-  test('ohne Kurve (nachts) ergibt eine leere Liste', () => {
-    assert.deepEqual(leseVerlauf({ chart: { title: { text: '' } }, lastImportDate: '12/28/2026 03:00 PM', hasMeter: false }, VON, BIS), []);
-    assert.deepEqual(leseVerlauf({ chart: { series: [] } }, VON, BIS), []);
-    assert.deepEqual(leseVerlauf({ chart: { series: [{ data: [] }] } }, VON, BIS), []);
+  test('je 10 Minuten ein Punkt: mittlerer Zeitpunkt, mittlere Leistung, Anzahl', () => {
+    let v = [];
+    for (const [min, kw] of [[0, 1], [3, 2], [6, 3], [9, 4]]) v = ergaenzeVerlauf(v, NEUN + min * MIN, kw, TAG);
+    assert.deepEqual(v, [[NEUN + 4.5 * MIN, 2.5, 4]]);
+    v = ergaenzeVerlauf(v, NEUN + 12 * MIN, 6, TAG);
+    assert.deepEqual(v, [[NEUN + 4.5 * MIN, 2.5, 4], [NEUN + 12 * MIN, 6, 1]]);
   });
 
-  test('Punkte als Paare oder als Objekte, in Watt, nur zwischen den beiden Zeitpunkten', () => {
-    const paare = [[VON - 1000, 5], [VON + 1000, 1500], [VON + 2000, 2499.6], [VON + 3000, null], [BIS + 1, 9000]];
-    const soll = [[VON + 1000, 1.5], [VON + 2000, 2.5]];
-    assert.deepEqual(leseVerlauf({ chart: { series: [{ type: 'bubble', data: [[VON, 1]] }, { data: paare }] } }, VON, BIS), soll);
-    assert.deepEqual(leseVerlauf({ chart: { series: [{ data: paare.map(([x, y]) => ({ x, y })) }] } }, VON, BIS), soll);
+  test('ein neuer Tag beginnt leer, Punkte in fremder Form und aus der Zukunft fallen weg', () => {
+    const alt = [[TAG - 60 * MIN, 3, 2], [NEUN - 60 * MIN, 0.5], 'x', null, [NEUN - 30 * MIN, 1, 3], [NEUN + 60 * MIN, 9, 1]];
+    assert.deepEqual(ergaenzeVerlauf(alt, NEUN, 2, TAG), [[NEUN - 30 * MIN, 1, 3], [NEUN, 2, 1]]);
+    for (const leer of [undefined, null, {}, []]) assert.deepEqual(ergaenzeVerlauf(leer, NEUN, 2, TAG), [[NEUN, 2, 1]]);
   });
 
-  test('viele Punkte werden ausgedünnt, der letzte bleibt', () => {
-    const data = Array.from({ length: 700 }, (_, i) => [VON + i * 60000, i]);
-    const v = leseVerlauf({ chart: { series: [{ data }] } }, VON, BIS);
-    assert.ok(v.length <= 97 && v.length > 80, String(v.length));
-    assert.deepEqual(v[v.length - 1], [VON + 699 * 60000, 0.699]);
-  });
-
-  test('ohne «chart» ist es ein Fehler', () => {
-    assert.throws(() => leseVerlauf({ data: 1 }, VON, BIS), /unbekannten Form/);
+  test('ein langer Sommertag bleibt unter 100 Punkten, die Zeiten sind aufsteigend', () => {
+    let v = [];
+    for (let min = 0; min < 16 * 60; min += 3) v = ergaenzeVerlauf(v, TAG + (5 * 60 + min) * MIN, 20 * Math.sin((Math.PI * min) / 960), TAG);
+    assert.equal(v.length, 96);
+    assert.ok(v.every((p, i) => i === 0 || p[0] > v[i - 1][0]));
+    assert.ok(Math.abs(Math.max(...v.map((p) => p[1])) - 20) < 0.05);
   });
 });
 

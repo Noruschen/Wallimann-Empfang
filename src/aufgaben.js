@@ -6,7 +6,7 @@ import { leseKalender } from './lib/kalender.js';
 import { holeNews, leseArtikelBild, leseAgenda } from './lib/news.js';
 import { zuerichTeile, zuerichZuUtc, inBetriebszeit } from './lib/zeit.js';
 import {
-  leseSolarwebLink, solarwebAdressen, leseJetzt, leseProduktion, leseVerlauf, leseWetter,
+  leseSolarwebLink, solarwebAdressen, leseJetzt, leseProduktion, leseWetter, ergaenzeVerlauf,
 } from './lib/solarweb.js';
 import { fuerZeitlogik } from './einstellungen.js';
 import { beispielKalender, beispielSolar } from './beispiel.js';
@@ -242,8 +242,8 @@ export async function bildSchritt(env, db, abruf = fetch) {
 // ---------- Solar ----------
 
 // Wie alt darf ein Teil der Solarwerte sein, bis er neu geholt wird (Minuten)? Die Seite von Fronius
-// selbst fragt die Leistung alle 15 Sekunden ab, die Produktion jede Stunde und den Verlauf alle 15 Minuten.
-const SOLARWEB_TAKT_MIN = { jetzt: 3, produktion: 15, verlauf: 15, wetter: 60 };
+// selbst fragt die Leistung alle 15 Sekunden ab und die Produktion jede Stunde.
+const SOLARWEB_TAKT_MIN = { jetzt: 3, produktion: 15, wetter: 60 };
 const SOLARWEB_WIEDERHOLEN_MIN = 3;            // nach einem gescheiterten Abruf frühestens so spät nochmals
 const SOLARWEB_VORLAUF_MS = 10 * 60 * 1000;    // schon kurz vor der Betriebszeit holen, damit beim Start Werte da sind
 
@@ -266,13 +266,7 @@ async function solarwebAbrufen(env, db, e, zustand, jetzt, abruf) {
 
   const alt = zustand.solar && zustand.solar.quelle === 'solarweb' ? zustand.solar : {};
   const neu = { ...alt, quelle: 'solarweb', versuch: { ...(alt.versuch || {}) } };
-  const heute = tagesBeginn(jetzt);
-  const lesen = {
-    jetzt: leseJetzt,
-    produktion: leseProduktion,
-    verlauf: (json) => ({ punkte: leseVerlauf(json, heute, jetzt) }),
-    wetter: leseWetter,
-  };
+  const lesen = { jetzt: leseJetzt, produktion: leseProduktion, wetter: leseWetter };
   const adressen = solarwebAdressen(teil);
   const dran = Object.keys(lesen).filter((name) => faellig(alt[name] && alt[name].zeit, SOLARWEB_TAKT_MIN[name], jetzt)
     && faellig(alt.versuch && alt.versuch[name], SOLARWEB_WIEDERHOLEN_MIN, jetzt));
@@ -301,6 +295,11 @@ async function solarwebAbrufen(env, db, e, zustand, jetzt, abruf) {
   neu.stoerung = stoerung;
   neu.fehler = Object.keys(lesen).map((name) => stoerung[name]).find(Boolean) || null;
   if (neu.jetzt) neu.zeit = neu.jetzt.zeit;
+  // Jede neue Messung der Leistung ergänzt den Tagesverlauf. Nachts gibt es keine Leistung und keinen Punkt.
+  if (neu.jetzt && neu.jetzt.zeit === jetzt && typeof neu.jetzt.leistungKw === 'number') {
+    const bisher = alt.verlauf && alt.verlauf.punkte;
+    neu.verlauf = { zeit: jetzt, punkte: ergaenzeVerlauf(bisher, jetzt, neu.jetzt.leistungKw, tagesBeginn(jetzt)) };
+  }
   await speicher.setzeZustand(db, { solar: neu });
 }
 
