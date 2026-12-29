@@ -1048,7 +1048,7 @@ describe('Solarwerte von Fronius Solar.web', () => {
     assert.deepEqual((await anzeige(mitLink)).inhalt.solar.verlauf, [[START, 18.432]]);
   });
 
-  test('«Heute» folgt tagsüber den eigenen Messungen, am Abend gilt wieder die Zahl von Fronius', async () => {
+  test('«Heute» folgt den eigenen Messungen, bis Fronius aufgeholt hat, und springt nicht zurück', async () => {
     const um = (stunde, minute) => Date.UTC(2026, 10, 25, stunde - 1, minute);
     let heute = '0.30';
     let watt = 5000;
@@ -1064,8 +1064,10 @@ describe('Solarwerte von Fronius Solar.web', () => {
     assert.deepEqual(await ertrag(), [12, 500.3, 24180, 251340]);
     watt = null; heute = '8.00'; setzeZeit(um(17, 30)); await taktSolar(abruf); // Sonne weg, Fronius noch nicht so weit
     assert.deepEqual((await ertrag()).slice(0, 2), [10.9, 503.2]);
-    heute = '10.50'; setzeZeit(um(17, 45)); await taktSolar(abruf); // jetzt hat Fronius aufgeholt
-    assert.deepEqual((await ertrag()).slice(0, 2), [10.5, 500.3]);
+    heute = '10.50'; setzeZeit(um(17, 45)); await taktSolar(abruf); // fast aufgeholt: kein Schritt zurück
+    assert.deepEqual((await ertrag()).slice(0, 2), [10.9, 500.7]);
+    heute = '11.00'; setzeZeit(um(18, 0)); await taktSolar(abruf); // jetzt zählt die Zahl von Fronius
+    assert.deepEqual((await ertrag()).slice(0, 2), [11, 500.3]);
   });
 
   test('eigener Ertrag: Fläche unter der Kurve ab Sonnenaufgang, über Lücken wird nichts angenommen', () => {
@@ -1074,7 +1076,7 @@ describe('Solarwerte von Fronius Solar.web', () => {
     assert.equal(eigenerErtrag([], auf), 0);
     assert.equal(eigenerErtrag([bei(10, 6), bei(40, 6)], auf), 3.5);               // 0.5 im Anstieg, dann 3
     assert.equal(eigenerErtrag([bei(10, 6), bei(70, 6), bei(100, 6)], auf), 3.5);  // 60 Minuten Lücke zählen nicht
-    assert.equal(eigenerErtrag([bei(-10, 0), bei(20, 6), bei(50, 6)], auf), 4.5);  // Messung schon vor Sonnenaufgang
+    assert.equal(eigenerErtrag([bei(-10, 0), bei(20, 6), bei(50, 6)], auf), 4);    // vor Sonnenaufgang zählt nichts
     assert.equal(eigenerErtrag([bei(120, 6)], auf), 0);                            // eine Messung allein
   });
 
