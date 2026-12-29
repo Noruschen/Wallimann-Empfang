@@ -7,6 +7,7 @@ import { sonnenzeiten } from './lib/sonne.js';
 export const SOLAR_MAX_ALTER_MS = 10 * 60 * 1000;
 const SOLAR_PRODUKTION_MAX_ALTER_MS = 2 * 60 * 60 * 1000; // Fronius selbst führt diese Zahlen nur etwa stündlich nach
 const WETTER_MAX_ALTER_MS = 3 * 60 * 60 * 1000;
+const MESSLUECKE_MS = 40 * 60 * 1000; // so lange ohne Messung: Die Kurve bleibt offen, und es zählt kein Ertrag
 export const KALENDER_MAX_ALTER_MS = 15 * 60 * 1000;
 
 // Versatz der Zürcher Zeit zu UTC in Minuten (Winter 60, Sommer 120)
@@ -62,19 +63,44 @@ export function begruessungenFuerAnzeige(besuche, jetzt, e) {
 
 const zahlOderNull = (w) => (typeof w === 'number' && Number.isFinite(w) ? w : null);
 
+// Ertrag des Tages aus den eigenen Messungen: die Fläche unter der Kurve seit Sonnenaufgang, in kWh.
+export function eigenerErtrag(punkte, sonnenaufgang) {
+  let summe = 0;
+  let [zeit, kw] = [sonnenaufgang, 0];
+  for (const p of punkte) {
+    const dauer = p[0] - zeit;
+    if (dauer > 0 && dauer <= MESSLUECKE_MS) summe += (dauer / 3600000) * ((kw + p[1]) / 2);
+    [zeit, kw] = p;
+  }
+  return Math.round(summe * 10) / 10;
+}
+
+// Fronius trägt den Ertrag erst 40 bis 100 Minuten später nach (gemessen am 29.12.2026). Bis dahin gilt, was die
+// eigenen Messungen ergeben, sonst stünde am Morgen «Heute 0.3 kWh» neben einer Kurve über zwei Stunden.
+// Nach Sonnenuntergang gilt wieder die Zahl von Fronius, sobald sie aufgeholt hat (bis auf 5 Prozent).
+function ertraege(p, punkte, jetzt, sonne) {
+  const aus = { heuteKwh: p.heuteKwh, monatKwh: p.monatKwh, jahrKwh: p.jahrKwh, gesamtKwh: p.gesamtKwh };
+  const eigen = eigenerErtrag(punkte, sonne.auf);
+  if (typeof p.heuteKwh !== 'number' || eigen <= p.heuteKwh * (jetzt > sonne.unter ? 1.05 : 1)) return aus;
+  const mehr = eigen - p.heuteKwh; // fehlt bei Fronius auch im Monat, im Jahr und im Ganzen
+  for (const feld of Object.keys(aus)) if (typeof aus[feld] === 'number') aus[feld] = Math.round((aus[feld] + mehr) * 1000) / 1000;
+  return aus;
+}
+
 // Werte von Fronius Solar.web: jeder Teil (Leistung, Produktion, Verlauf, Wetter) hat sein eigenes Alter.
-function solarwebWerte(s, jetzt) {
+function solarwebWerte(s, jetzt, sonne) {
   const frisch = (teil, maxAlterMs) => (teil && typeof teil.zeit === 'number' && jetzt - teil.zeit <= maxAlterMs ? teil : null);
   const gleicherTag = (teil) => teil && typeof teil.zeit === 'number' && tagKennung(teil.zeit) === tagKennung(jetzt);
   const p = frisch(s.produktion, SOLAR_PRODUKTION_MAX_ALTER_MS);
   const v = s.verlauf; // bleibt auch abends stehen, wenn keine neuen Messungen mehr dazukommen
   const w = frisch(s.wetter, WETTER_MAX_ALTER_MS);
+  // Nur eigene Messungen: Sie haben drei Werte, siehe ergaenzeVerlauf
+  const verlauf = gleicherTag(v) && Array.isArray(v.punkte) ? v.punkte.filter((x) => x.length === 3).map(([ms, kw]) => [ms, kw]) : [];
   return {
     leistungKw: s.jetzt.online ? zahlOderNull(s.jetzt.leistungKw) : null,
     // Produktion von gestern Abend hiesse am Morgen fälschlich «Heute»: nur Zahlen vom selben Tag
-    ...(gleicherTag(p) ? { heuteKwh: p.heuteKwh, monatKwh: p.monatKwh, jahrKwh: p.jahrKwh, gesamtKwh: p.gesamtKwh } : {}),
-    // Nur eigene Messungen: Sie haben drei Werte, siehe ergaenzeVerlauf
-    verlauf: gleicherTag(v) && Array.isArray(v.punkte) ? v.punkte.filter((p) => p.length === 3).map(([ms, kw]) => [ms, kw]) : [],
+    ...(gleicherTag(p) ? ertraege(p, verlauf, jetzt, sonne) : {}),
+    verlauf,
     wetter: w ? { grad: zahlOderNull(w.grad), art: w.art ?? null, text: w.text ?? null } : null,
     herkunft: 'Fronius Solar.web',
   };
@@ -93,7 +119,8 @@ export function solarFuerAnzeige(solar, jetzt, e) {
   // Die Werte müssen zur gewählten Quelle passen: Beispielwerte erscheinen nie als echte Werte
   const quelle = solar.quelle || (solar.beispiel === true ? 'beispiel' : 'empfang');
   if (quelle !== e.solarQuelle) return null;
-  const werte = quelle === 'solarweb' ? solarwebWerte(solar, jetzt) : {
+  const sonne = sonnenzeiten(zuerichTeile(new Date(jetzt)));
+  const werte = quelle === 'solarweb' ? solarwebWerte(solar, jetzt, sonne) : {
     leistungKw: solar.leistungKw,
     heuteKwh: solar.tagesertragKwh,
     monatKwh: solar.monatKwh,
@@ -111,7 +138,7 @@ export function solarFuerAnzeige(solar, jetzt, e) {
     verlauf: werte.verlauf,
     wetter: werte.wetter,
     herkunft: werte.herkunft,
-    sonne: sonnenzeiten(zuerichTeile(new Date(jetzt))),
+    sonne,
   };
 }
 

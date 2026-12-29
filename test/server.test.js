@@ -13,7 +13,7 @@ import { getPlatformProxy } from 'wrangler';
 import worker from '../src/worker.js';
 import { taktgeber, alarmeVerarbeiten, pruefeAlarme, bildSchritt } from '../src/aufgaben.js';
 import { pruefeEinstellungen } from '../src/einstellungen.js';
-import { zoneInfo } from '../src/antwort.js';
+import { zoneInfo, eigenerErtrag } from '../src/antwort.js';
 import * as speicher from '../src/speicher.js';
 
 const SCHLUESSEL = 'test-schluessel-mit-genug-zeichen';
@@ -1046,6 +1046,36 @@ describe('Solarwerte von Fronius Solar.web', () => {
     solar.verlauf.punkte.unshift([START - 60 * MIN, 9.9]); // in dieser Form kam früher die Kurve von Fronius
     await speicher.setzeZustand(env.DB, { solar });
     assert.deepEqual((await anzeige(mitLink)).inhalt.solar.verlauf, [[START, 18.432]]);
+  });
+
+  test('«Heute» folgt tagsüber den eigenen Messungen, am Abend gilt wieder die Zahl von Fronius', async () => {
+    const um = (stunde, minute) => Date.UTC(2026, 10, 25, stunde - 1, minute);
+    let heute = '0.30';
+    let watt = 5000;
+    const abruf = solarweb({
+      GetCompareDataForPublicDisplay: () => (watt === null ? { IsOnline: false } : { IsOnline: true, P_PV: watt }),
+      GetPvSystemProductionsAndEarningsForPublicDisplay: () => ({ data: { Productions: { Today: heute, TodayUnit: 'kWh', Month: '500.30', MonthUnit: 'kWh', Year: '24.18', YearUnit: 'MWh', Total: '251.34', TotalUnit: 'MWh' } } }),
+    });
+    const ertrag = async () => { const s = (await anzeige(mitLink)).inhalt.solar; return [s.heuteKwh, s.monatKwh, s.jahrKwh, s.gesamtKwh]; };
+    // Knapp 2 Stunden lang 5 kW, Fronius meldet erst 0.3 kWh. Vor der ersten Messung wird nichts angenommen.
+    for (let t = um(9, 0); t <= um(11, 0); t += 3 * MIN) { setzeZeit(t); await taktSolar(abruf); }
+    assert.deepEqual(await ertrag(), [9.6, 509.6, 24189.3, 251349.3]);
+    heute = '12.00'; setzeZeit(um(11, 15)); await taktSolar(abruf); // Fronius weiss mehr als wir, zum Beispiel nach einer Lücke
+    assert.deepEqual(await ertrag(), [12, 500.3, 24180, 251340]);
+    watt = null; heute = '8.00'; setzeZeit(um(17, 30)); await taktSolar(abruf); // Sonne weg, Fronius noch nicht so weit
+    assert.deepEqual((await ertrag()).slice(0, 2), [10.9, 503.2]);
+    heute = '10.50'; setzeZeit(um(17, 45)); await taktSolar(abruf); // jetzt hat Fronius aufgeholt
+    assert.deepEqual((await ertrag()).slice(0, 2), [10.5, 500.3]);
+  });
+
+  test('eigener Ertrag: Fläche unter der Kurve ab Sonnenaufgang, über Lücken wird nichts angenommen', () => {
+    const auf = START;
+    const bei = (min, kw) => [auf + min * MIN, kw];
+    assert.equal(eigenerErtrag([], auf), 0);
+    assert.equal(eigenerErtrag([bei(10, 6), bei(40, 6)], auf), 3.5);               // 0.5 im Anstieg, dann 3
+    assert.equal(eigenerErtrag([bei(10, 6), bei(70, 6), bei(100, 6)], auf), 3.5);  // 60 Minuten Lücke zählen nicht
+    assert.equal(eigenerErtrag([bei(-10, 0), bei(20, 6), bei(50, 6)], auf), 4.5);  // Messung schon vor Sonnenaufgang
+    assert.equal(eigenerErtrag([bei(120, 6)], auf), 0);                            // eine Messung allein
   });
 
   test('ausserhalb der Betriebszeit gibt es keine Abrufe, 2 Stunden vorher beginnen sie', async () => {

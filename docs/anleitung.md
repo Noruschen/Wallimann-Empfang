@@ -112,7 +112,7 @@ Die Werte stammen vom Präsentations-Link («PublicDisplay») von Fronius Solar.
 | Ertrag | alle 15 Minuten |
 | Wetter | jede Stunde |
 
-Geholt wird nur während der Betriebszeiten, ab 2 Stunden vorher, damit die Kurve auch im Sommer beim Sonnenaufgang beginnt. Fallen Messungen länger als 40 Minuten aus, bleibt die Kurve dort offen. Fronius selbst führt den Ertrag nur etwa stündlich nach. Darum hinkt «Heute» etwas hinterher und erscheint am Morgen erst, wenn Fronius die erste Produktion meldet.
+Geholt wird nur während der Betriebszeiten, ab 2 Stunden vorher, damit die Kurve auch im Sommer beim Sonnenaufgang beginnt. Fallen Messungen länger als 40 Minuten aus, bleibt die Kurve dort offen. Fronius trägt den Ertrag erst 40 bis 100 Minuten später nach. Bis dahin rechnet unser Server «Heute» aus seinen eigenen Messungen. Tagsüber kann der Bildschirm darum etwas mehr zeigen als die App von Fronius. Am Abend gilt die Zahl von Fronius.
 
 So schaltest du die Seite ein:
 

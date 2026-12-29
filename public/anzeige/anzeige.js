@@ -531,7 +531,7 @@
     h += svgVerlauf(s, jetzt);
 
     var karten = [];
-    if (s.heuteKwh > 0) { karten.push(['Heute', s.heuteKwh]); } // Fronius meldet am Morgen noch lange 0
+    if (s.heuteKwh > 0) { karten.push(['Heute', s.heuteKwh]); } // erst, wenn es etwas zu zeigen gibt
     if (typeof s.monatKwh === 'number') { karten.push([MONATE[o.getUTCMonth()], s.monatKwh]); }
     if (typeof s.jahrKwh === 'number') { karten.push(['Jahr ' + o.getUTCFullYear(), s.jahrKwh]); }
     if (typeof s.gesamtKwh === 'number') { karten.push(['Seit Inbetriebnahme', s.gesamtKwh]); }
