@@ -109,18 +109,20 @@ teile.push(async () => {
   const reihe = (von, bis) => { const r = []; for (let t = von; t <= bis; t += 10 * MIN) { r.push([t, 5]); } return r; };
   const strecken = async (stunde, minute, zusatz) => {
     const { ctx, seite } = await solarSeite(stunde, minute, zusatz);
+    const einzelne = await seite.evaluate(() => document.querySelectorAll('.ebene.sichtbar svg.verlauf circle[r="5"]').length);
     const x = await seite.evaluate(() => [...document.querySelectorAll('.ebene.sichtbar svg.verlauf path[fill="none"][stroke="#d10a11"]')].map((p) => { const b = p.getBBox(); return [b.x, b.x + b.width]; }));
     await ctx.close();
     const uhr = (wert) => new Date(SONNE.auf + (wert - 6) / 628 * (SONNE.unter - SONNE.auf) + 60 * MIN + MIN / 2).toISOString().slice(11, 16);
-    return x.map((s) => s.map(uhr).join(' bis ')).join(' | ');
+    return x.map((s) => s.map(uhr).join(' bis ')).join(' | ') + (einzelne ? einzelne + ' Punkte' : '');
   };
   const faelle = await Promise.all([
     strecken(12, 0, { verlauf: [...reihe(um(8), um(9)), ...reihe(um(11), um(11, 50))] }),
     strecken(17, 30, { leistungKw: null, verlauf: reihe(um(9), um(14)) }),
     strecken(17, 30, { leistungKw: null, verlauf: reihe(um(8), um(16, 30)) }),
+    strecken(17, 30, { leistungKw: null, verlauf: [[um(10), 5], [um(12), 6]] }),
   ]);
   pruefe('Verlauf: offen über Lücken, bei null nur mit einer Messung kurz nach dem Aufgang oder vor dem Untergang',
-    faelle.join(' || ') === '07:45 bis 09:00 | 11:00 bis 12:00 || 09:00 bis 14:00 || 07:45 bis 16:43', faelle.join(' || '));
+    faelle.join(' || ') === '07:45 bis 09:00 | 11:00 bis 12:00 || 09:00 bis 14:00 || 07:45 bis 16:43 || 2 Punkte', faelle.join(' || '));
 });
 // Die Wolke wandert mit der Sonne über den Tag und treibt leicht, das Schild daneben nennt Temperatur und Wetter
 teile.push(async () => {

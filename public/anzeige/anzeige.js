@@ -107,7 +107,7 @@
   var naechsterWechsel = 0;
   var standzeitMs = 0;         // so lange steht die laufende Seite
   var wechselUhr = null;       // löst den Wechsel aus, sobald die Zeitleiste voll ist
-  var vorausBild = null;
+  var voraus = [];             // Bilder der nächsten Seite, schon geladen
   var obenA = true;            // welche Ebene gerade sichtbar ist
   var letzterTakt = laufzeit();
   var verschiebung = 0;
@@ -174,6 +174,14 @@
   function drehung() {
     var d = drehungWunsch !== null ? drehungWunsch : (+einstellungen().drehung || 0);
     return d === 90 || d === 270 ? d : 0;
+  }
+
+  // Lage eines gemessenen Rechtecks auf der Bühne: Dreht die Seite ihren Inhalt, misst der Browser im gedrehten Bild
+  function aufBuehne(r) {
+    var d = drehung();
+    if (d === 90) { return { left: r.top, right: r.bottom, top: -r.right, bottom: -r.left }; }
+    if (d === 270) { return { left: -r.bottom, right: -r.top, top: r.left, bottom: r.right }; }
+    return r;
   }
 
   function passeGroesseAn() {
@@ -457,7 +465,10 @@
     h += '<defs><pattern id="schraffur" width="11" height="11" patternUnits="userSpaceOnUse" patternTransform="rotate(32)"><path d="M3 0 V11" stroke="' + ROT + '" stroke-width="3"/></pattern></defs>';
     for (i = 0; i < stuecke.length; i++) {
       var teil = stuecke[i], kurve = '';
-      if (teil.length < 2) { continue; }
+      if (teil.length < 2) { // eine Messung ganz allein: nur ein kleiner Punkt
+        if (teil[0][1] > 0) { h += '<circle cx="' + x(teil[0][0]) + '" cy="' + y(teil[0][1]) + '" r="5" fill="' + ROT + '"/>'; }
+        continue;
+      }
       for (j = 0; j < teil.length; j++) { kurve += (j ? 'L' : 'M') + x(teil[j][0]) + ' ' + y(teil[j][1]); }
       h += '<path d="' + kurve + 'L' + x(teil[j - 1][0]) + ' ' + grund + 'L' + x(teil[0][0]) + ' ' + grund + 'Z" fill="url(#schraffur)" opacity="0.6"/>';
       h += linie(kurve, 6, ROT);
@@ -603,7 +614,7 @@
     function hoeheBei(stelle) { // auf welcher Höhe steht dieser Buchstabe?
       bereich.setStart(knoten, stelle);
       bereich.setEnd(knoten, stelle + 1);
-      return Math.round(bereich.getBoundingClientRect().top);
+      return Math.round(aufBuehne(bereich.getBoundingClientRect()).top);
     }
     for (var runde = 0; runde < 3; runde++) {
       var satz = knoten.nodeValue, finde = /\S+/g, worte = [], treffer, i;
@@ -659,7 +670,7 @@
   function pruefeStoerer(ebene) {
     var stoerer = ebene.querySelector('.stoerer');
     if (!stoerer || !stoerer.getBoundingClientRect || !document.createRange) { return; }
-    var s = stoerer.getBoundingClientRect();
+    var s = aufBuehne(stoerer.getBoundingClientRect());
     // Der Störer ist ein Kreis, um 8 Grad gedreht. Sein umschliessendes Rechteck ist darum
     // etwas grösser als der Kreis selbst (Faktor 1.129).
     var mx = (s.left + s.right) / 2, my = (s.top + s.bottom) / 2;
@@ -671,7 +682,7 @@
       // Jede Textzeile einzeln messen, nicht den ganzen Block
       var zeilen = bereich.getClientRects ? bereich.getClientRects() : [bereich.getBoundingClientRect()];
       for (var z = 0; z < zeilen.length; z++) {
-        var t = zeilen[z];
+        var t = aufBuehne(zeilen[z]);
         // Die Zeile ist höher als die Buchstaben selbst: oben und unten je 15 Prozent abziehen
         var rand = (t.bottom - t.top) * 0.15;
         var dx = mx - Math.max(t.left, Math.min(mx, t.right));
@@ -818,10 +829,14 @@
     }
   }
 
-  // Das Bild der nächsten Seite schon jetzt laden, damit der Wechsel pünktlich kommt
+  // Die Bilder der nächsten Seite schon jetzt laden, damit der Wechsel pünktlich kommt
   function ladeVoraus() {
     var f = folien.length > 1 ? folien[(position + 1) % folien.length] : null;
-    if (f && f.art === 'news' && f.daten.bild) { vorausBild = new Image(); vorausBild.src = f.daten.bild; }
+    var i, bilder = !f ? [] : f.art === 'news' ? [f.daten] : f.art === 'agenda' ? f.daten : f.art === 'solar' ? [{ bild: HAUS_BILD }] : [];
+    voraus = [];
+    for (i = 0; i < bilder.length; i++) {
+      if (bilder[i].bild) { var b = new Image(); b.src = bilder[i].bild; voraus.push(b); }
+    }
   }
 
   // Die Zeitleiste unten läuft einmal von links nach rechts durch, solange die Seite steht. Ist sie voll,

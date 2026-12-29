@@ -80,6 +80,18 @@ await Promise.all(FORMATE.flatMap((f) => [0, 1].map((teil) => [...f, teil])).map
   await ctx.close();
 }));
 {
+  // Hängt der Fernseher hochkant, dreht entweder er das Bild oder die Seite. Der Umbruch ist derselbe.
+  const news = [{ id: 'd', titel: 'Das Krippenspiel \u2013 eine vertraute Geschichte', ort: 'Hildisrieden', rubrik: 'Religion', datum: '25.11.2026', bild: null }];
+  const satz = async (drehung, breite, hoehe) => {
+    const { ctx, seite } = await neueSeite(browser, { breite, hoehe, liefert: (z) => { const a = antwort(z, { news }); a.einstellungen.drehung = drehung; return a; } });
+    const t = await seite.evaluate(() => { const e = document.querySelector('.ebene.sichtbar .titel'); return e.firstChild.nodeValue.replace(/\u00A0/g, '_') + ' ' + e.style.fontSize; });
+    await ctx.close();
+    return t;
+  };
+  const saetze = await Promise.all([satz(0, 1080, 1920), satz(90, 1920, 1080), satz(270, 1920, 1080)]);
+  pruefe('Umbruch hochkant: gleich, ob der Fernseher oder die Seite das Bild dreht', saetze[0].startsWith('Das_Krippenspiel') && saetze.every((t) => t === saetze[0]), saetze.join(' | '));
+}
+{
   // Die Zeitleiste sagt die Wahrheit: Ist sie voll, kommt die nächste Seite, und deren Bild ist schon geladen
   const news = ['eins', 'zwei', 'drei'].map((n) => ({ id: n, titel: 'Artikel ' + n, ort: 'Gunzwil', rubrik: 'Mosaik', datum: '25.11.2026', bild: '/newsbild/' + n }));
   const geholt = [];
