@@ -751,13 +751,14 @@
     }
   }
 
-  // Zu welchem Block die laufende Seite gehört: { anzahl, stelle }. Ein Block sind die News bis und mit der
-  // nächsten Agenda oder Solar-Seite. Laufen sehr viele News hintereinander, wird der Block geteilt.
+  // Zu welchem Block die laufende Seite gehört: { anzahl, stelle }. Ein Block sind die News samt der Agenda
+  // oder der Solar-Seite danach. Laufen sehr viele News hintereinander, wird der Block geteilt.
   function block() {
     if (modus === 'begruessung') { return { anzahl: folien.length, stelle: position }; }
     var von = position, bis = position;
-    while (von > 0 && folien[von - 1].art === 'news') { von--; }
-    while (bis < folien.length - 1 && folien[bis].art === 'news') { bis++; }
+    var neuerBlock = function (i) { return folien[i].art === 'news' && folien[i - 1].art !== 'news'; };
+    while (von > 0 && !neuerBlock(von)) { von--; }
+    while (bis < folien.length - 1 && !neuerBlock(bis + 1)) { bis++; }
     var anzahl = bis - von + 1;
     var stelle = position - von;
     if (anzahl > BALKEN_MAX) {
@@ -840,14 +841,14 @@
       for (i = 0; i < alleAgenda.length && agenda.length < 4 && nachAgenda > 0; i++) {
         if (alleAgenda[i] && alleAgenda[i].von && String(alleAgenda[i].bis || alleAgenda[i].von) >= heute) {
           agenda.push(alleAgenda[i]);
-          kennungAgenda += '|' + alleAgenda[i].id;
+          kennungAgenda += '|' + alleAgenda[i].id + (alleAgenda[i].bild ? 'b' : '');
         }
       }
       // Reihenfolge: zwei News, die Agenda, zwei News, der Solarstrom, zwei News, die Agenda und so weiter.
       // Fallen Agenda und Solarstrom auf dieselbe Stelle, kommt der Solarstrom. So folgen nie zwei
       // solche Seiten direkt aufeinander.
       for (i = 0; i < news.length; i++) {
-        liste.push({ art: 'news', id: 'n' + news[i].id, daten: news[i] });
+        liste.push({ art: 'news', id: 'n' + news[i].id + (news[i].bild ? 'b' : ''), daten: news[i] });
         if (solar && (i + 1) % nach === 0) {
           liste.push({ art: 'solar', id: 's' + i, daten: solar });
         } else if (agenda.length && (i + 1) % nachAgenda === 0) {
@@ -931,15 +932,18 @@
 
     // Beim Wechsel immer die neuste Liste übernehmen, auch wenn dieselben Seiten darin stehen:
     // Nur so zeigt die Solar-Seite die Werte von jetzt. An derselben Stelle geht es weiter.
+    var geaendert = neu !== folienSchluessel;
     folien = plan.liste;
     folienSchluessel = neu;
-    if (position >= folien.length) { position = -1; }
     if (folien.length <= 1) {
-      // Eine einzige Seite bleibt stehen. Nur die Solar-Seite wird neu gezeichnet, damit ihre Werte stimmen.
-      if (position !== 0 || (folien[0] && folien[0].art === 'solar')) { position = 0; zeigeFolie(); }
+      // Eine einzige Seite bleibt stehen. Neu gezeichnet wird sie, wenn die Liste sich geändert hat,
+      // und die Solar-Seite immer, damit ihre Werte stimmen.
+      position = 0;
+      if (geaendert || (folien[0] && folien[0].art === 'solar')) { zeigeFolie(); }
       else { naechsterWechsel = laufzeit() + 5000; }
       return;
     }
+    if (position >= folien.length) { position = -1; }
     position = (position + 1) % folien.length;
     zeigeFolie();
   }

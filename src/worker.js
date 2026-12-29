@@ -85,7 +85,8 @@ async function beispielTakt(env, jetzt) {
 
 // Die nächsten Veranstaltungen: alles, was heute in Zürcher Zeit noch nicht vorbei ist.
 // Auf michelnews.ch steht dieselbe Veranstaltung manchmal mehrfach (zum Beispiel eine Ausstellung mit
-// mehreren Terminen). Sähen zwei Zeilen auf dem Bildschirm gleich aus, bleibt nur die erste.
+// mehreren Terminen oder ein Eintrag unter zwei Rubriken). Stimmen Titel, Ort und Datum auf dem
+// Bildschirm überein, bleibt nur der erste Eintrag.
 async function ladeAgenda(env, e, jetzt, beispiel, anzahl) {
   if (!(e.agendaNachArtikeln > 0)) return [];
   const heute = datumIso(jetzt);

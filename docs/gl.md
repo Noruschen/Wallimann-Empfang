@@ -53,7 +53,9 @@ Offen ist, wie bei Abwesenheit oder Austritt der Zugang gesichert wird. Für das
 
 ## Stand
 
-Die Website ist seit dem 25.11.2026 unter `https://empfang.wallimann.workers.dev` veröffentlicht. Ohne geheimen Schlüssel und ohne Passwort gibt sie nichts heraus. Die Adresse der Website ist `https://empfang.wallimann.workers.dev`. Die Begrüssung ist noch nicht in Betrieb: Der Kalender ist seit dem 25.11.2026 angebunden und mit einer Testeinladung geprüft, der Test am Fernseher am Empfang steht noch aus. Die Solar-Seite ist gebaut (29.12.2026) und wird eingeschaltet, sobald Alexander Fischer die Vorschau freigibt. Welches Gerät die Website am Fernseher anzeigt, ist offen.
+Die Website ist seit dem 25.11.2026 unter `https://empfang.wallimann.workers.dev` veröffentlicht. Ohne geheimen Schlüssel und ohne Passwort gibt sie nichts heraus. Die Begrüssung ist noch nicht in Betrieb: Der Kalender ist seit dem 25.11.2026 angebunden und mit einer Testeinladung geprüft, der Test am Fernseher am Empfang steht noch aus. Welches Gerät die Website am Fernseher anzeigt, ist offen.
+
+Die Solar-Seite und die neue Gestaltung von News und Agenda sind gebaut (29.12.2026), aber noch nicht veröffentlicht. Sie gehen online, sobald Alexander Fischer die Vorschau freigibt. Am Fernseher am Empfang sind sie noch nicht geprüft. Die Solarwerte liest die Website aus dem Präsentations-Link von Fronius Solar.web. Das ist keine offizielle Schnittstelle: Ändert Fronius etwas daran, fällt die Solar-Seite weg, und alles andere läuft weiter.
 
 ## Was die GL entscheiden muss
 

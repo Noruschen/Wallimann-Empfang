@@ -157,6 +157,30 @@ const kopf = (seite) => seite.evaluate(() => ({
   pruefe('ein einziger Besuch: kein Balken', (await sicht(seite)).art === 'begruessung' && (await balken(seite)).text === '', JSON.stringify(await balken(seite)));
   await ctx.close();
 }
+{
+  // Wenige News: Folgen Agenda und Solar-Seite direkt aufeinander, gehören beide zum selben Block
+  const { ctx, seite, zustand } = await neueSeite(browser, { liefert: (z) => mitAgenda(z, { news: NEWS.slice(0, 2), solar: solarwerte(z) }) });
+  const folge = [];
+  for (const dauer of [12, 12, 20, 20, 12]) { folge.push((await balken(seite)).text + (await sicht(seite)).art[0]); await vor(seite, dauer * 1000 - 1200); }
+  pruefe('Balken bei zwei News, Agenda und Solar: ein Block mit vier Abschnitten', folge.join(' ') === '>...n x>..n xx>.a xxx>s >...n', folge.join(' '));
+  // Bleibt nur noch eine Seite übrig, verschwindet der Balken. Ändert sich ihr Inhalt, wird sie neu gezeichnet.
+  zustand.liefert = (z) => mitAgenda(z, { news: [] });
+  await vor(seite, 85000);
+  pruefe('nur noch die Agenda: sie erscheint, ohne Balken', (await sicht(seite)).art.startsWith('agenda') && (await balken(seite)).text === '', JSON.stringify([await sicht(seite), await balken(seite)]));
+  zustand.liefert = (z) => antwort(z, { news: [NEWS[2]] });
+  await vor(seite, 85000);
+  pruefe('kommt statt der Agenda ein einziger Artikel, erscheint er', (await sicht(seite)).text.includes('Dritter Artikel'), JSON.stringify(await sicht(seite)));
+  await ctx.close();
+}
+{
+  // Jahreswechsel: Donnerstag, 31.12.2026, 09:00
+  const liste = [['2026-12-30', '2027-01-03'], ['2026-12-31', '2026-12-31'], ['2027-01-01', '2027-01-01'], ['2027-01-02', '2027-01-04']]
+    .map(([von, bis], i) => ({ id: 'j' + i, titel: 'Termin ' + i, ort: 'Beromünster', rubrik: 'Kultur', von, bis, bild: null }));
+  const { ctx, seite } = await neueSeite(browser, { zeit: Date.UTC(2026, 11, 31, 8), liefert: (z) => mitAgenda(z, { news: [], agenda: liste }) });
+  const wann = await seite.evaluate(() => [...document.querySelectorAll('.ebene.sichtbar .wann')].map((e) => e.innerText.replace(/\s+/g, ' ').trim()).join(' | '));
+  pruefe('Agenda über den Jahreswechsel: Heute, Morgen und die Wochentage stimmen', wann === 'bis 03.01. Sonntag | Heute 31.12. | Morgen 01.01. | 02.01. bis 04.01.', wann);
+  await ctx.close();
+}
 // Lage der Zeilen auf der Agenda: alles auf dem Bildschirm, nichts liegt aufeinander
 const lage = (seite) => seite.evaluate(() => {
   const r = (e) => { const b = e.getBoundingClientRect(); return { l: Math.round(b.left), t: Math.round(b.top), r: Math.round(b.right), b: Math.round(b.bottom) }; };

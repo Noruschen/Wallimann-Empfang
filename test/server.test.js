@@ -1082,6 +1082,19 @@ describe('Solarwerte von Fronius Solar.web', () => {
     assert.ok(!(await status()).hinweise.some((h) => h.startsWith('Solar:')));
   });
 
+  test('ein gestörter Teil bleibt auf der Statusseite stehen, auch wenn die anderen Teile laufen', async () => {
+    const ohneWetter = solarweb({ GetWeatherWidgetDataForPublicDisplay: new Response('', { status: 502 }) });
+    const gestoert = async () => (await status()).hinweise.some((h) => h.includes('Fehler 502'));
+    await taktSolar(solarweb());
+    setzeZeit(START + 58 * MIN); await taktSolar(solarweb());
+    setzeZeit(START + 60 * MIN); await taktSolar(ohneWetter); // nur das Wetter ist fällig und fällt aus
+    assert.equal(await gestoert(), true);
+    setzeZeit(START + 61 * MIN); await taktSolar(ohneWetter); // nur die Leistung ist fällig, sie kommt durch
+    assert.equal(await gestoert(), true);
+    setzeZeit(START + 63 * MIN); await taktSolar(solarweb()); // das Wetter ist wieder da
+    assert.equal(await gestoert(), false);
+  });
+
   test('Wartungsseite statt Daten, geänderter Aufbau oder Ausfall: verständlicher Hinweis, kein Absturz, höchstens ein Versuch in 3 Minuten', async () => {
     const faelle = [
       [new Response('<html>Wartung</html>', { status: 200 }), /gewartet/],

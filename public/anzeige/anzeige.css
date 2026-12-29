@@ -343,7 +343,8 @@ body {
 }
 /* Artikel ohne Bild: roter Grund */
 .news.ohnebild { background: #E30613; }
-.news.ohnebild .hinten, .news.ohnebild .dunkel, .news.ohnebild .bildfeld, .news.ohnebild .verlauf, .news.ohnebild .mzeichen { display: none; }
+.news.ohnebild .hinten, .news.ohnebild .dunkel, .news.ohnebild .bildfeld, .news.ohnebild .verlauf { display: none; }
+.news.ohnebild .mzeichen { width: 76px; padding: 12px; background: #ffffff; border-radius: 12px; }
 .news.ohnebild .rubrik { background: #ffffff; color: #E30613; }
 .news.ohnebild .titel, .news.ohnebild .meta { text-shadow: none; }
 
@@ -510,7 +511,7 @@ body {
 }
 .saussage {
   position: absolute;
-  left: 110px;
+  left: 80px;
   top: 48px;
   width: 700px;
 }
@@ -555,7 +556,7 @@ body {
 .stext + .ssatz { margin-top: 22px; }
 .solar .verlauf {
   position: absolute;
-  left: 110px;
+  left: 76px;
   top: 440px;
   width: 640px;
   height: 204px;
@@ -563,13 +564,13 @@ body {
 }
 .solar .verlauf text {
   font-family: "Figtree", "Segoe UI", Arial, Helvetica, sans-serif;
-  font-size: 28px;
+  font-size: 32px;
   font-weight: 500;
   fill: #5f5d58;
 }
 .solar .verlauf .titel2 {
   font-family: "Architects Daughter", "Bradley Hand", "Segoe Print", cursive;
-  font-size: 32px;
+  font-size: 36px;
   font-weight: 400;
   fill: #1d1d1b;
 }
@@ -588,29 +589,29 @@ body {
 }
 .skarten {
   position: absolute;
-  left: 110px;
+  left: 80px;
   top: 664px;
-  width: 1700px;
+  width: 1760px;
   height: 160px;
 }
 .skarte {
   position: absolute;
   top: 0;
-  width: 404px;
+  width: 418px;
   height: 156px;
   background: #ffffff;
   border: 2px solid #1d1d1b;
   border-radius: 34px 34px 34px 8px;
 }
-.skarten.n4 .s2 { left: 431px; }
-.skarten.n4 .s3 { left: 862px; }
-.skarten.n4 .s4 { left: 1293px; }
-.skarten.n3 .skarte { width: 546px; }
-.skarten.n3 .s2 { left: 575px; }
-.skarten.n3 .s3 { left: 1150px; }
-.skarten.n2 .skarte { width: 834px; }
-.skarten.n2 .s2 { left: 862px; }
-.skarten.n1 .skarte { width: 1696px; }
+.skarten.n4 .s2 { left: 446px; }
+.skarten.n4 .s3 { left: 892px; }
+.skarten.n4 .s4 { left: 1338px; }
+.skarten.n3 .skarte { width: 566px; }
+.skarten.n3 .s2 { left: 595px; }
+.skarten.n3 .s3 { left: 1190px; }
+.skarten.n2 .skarte { width: 864px; }
+.skarten.n2 .s2 { left: 892px; }
+.skarten.n1 .skarte { width: 1756px; }
 .slabel {
   position: absolute;
   left: 32px;
@@ -640,7 +641,7 @@ body {
 }
 .squelle {
   position: absolute;
-  right: 110px;
+  right: 80px;
   top: 832px;
   font-size: 22px;
   font-weight: 500;
@@ -743,26 +744,26 @@ body {
 .hoch .solarfeld { width: 1080px; height: 1728px; }
 .hoch .solar .haus { left: -76px; top: 444px; width: 1168px; height: 654px; }
 .hoch .himmelfeld { left: 6px; top: 436px; width: 1068px; height: 598px; }
-.hoch .saussage { left: 70px; top: 30px; width: 940px; }
+.hoch .saussage { left: 60px; top: 30px; width: 960px; }
 .hoch .skicker { font-size: 66px; }
 .hoch .swert { font-size: 250px; }
 .hoch .swert span { font-size: 108px; }
 .hoch .stext { font-size: 116px; margin-top: 20px; }
 .hoch .ssatz { font-size: 48px; margin-top: -8px; }
 .hoch .stext + .ssatz { margin-top: 10px; }
-.hoch .solar .verlauf { left: 70px; top: 1080px; width: 940px; height: 252px; }
-.hoch .solar .verlauf text { font-size: 25px; }
-.hoch .solar .verlauf .titel2 { font-size: 29px; }
+.hoch .solar .verlauf { left: 55px; top: 1070px; width: 970px; height: 260px; }
+.hoch .solar .verlauf text { font-size: 28px; }
+.hoch .solar .verlauf .titel2 { font-size: 31px; }
 .hoch .schild { font-size: 36px; }
-.hoch .skarten { left: 70px; top: 1342px; width: 940px; height: 276px; }
-.hoch .skarten .skarte { width: 452px; height: 126px; }
-.hoch .skarten.n4 .s2, .hoch .skarten.n3 .s2, .hoch .skarten.n2 .s2 { left: 484px; }
+.hoch .skarten { left: 60px; top: 1342px; width: 960px; height: 276px; }
+.hoch .skarten .skarte { width: 464px; height: 126px; }
+.hoch .skarten.n4 .s2, .hoch .skarten.n3 .s2, .hoch .skarten.n2 .s2 { left: 492px; }
 .hoch .skarten.n4 .s3, .hoch .skarten.n3 .s3 { left: 0; top: 146px; }
-.hoch .skarten.n4 .s4 { left: 484px; top: 146px; }
-.hoch .skarten.n3 .s3 { width: 936px; }
+.hoch .skarten.n4 .s4 { left: 492px; top: 146px; }
+.hoch .skarten.n3 .s3 { width: 956px; }
 .hoch .slabel { left: 28px; top: 14px; font-size: 32px; }
 .hoch .szahl { left: 28px; bottom: 14px; font-size: 60px; }
-.hoch .squelle { right: 70px; top: 1626px; font-size: 24px; }
+.hoch .squelle { right: 60px; top: 1626px; font-size: 24px; }
 
 /* Standardfolie */
 .hoch .standard .gross { left: 140px; top: 700px; width: 800px; }
@@ -798,6 +799,7 @@ body {
 .hoch .news .rubrik { font-size: 40px; line-height: 48px; }
 .hoch .news .meta { font-size: 40px; line-height: 62px; }
 .hoch .news .titel { font-size: 120px; line-height: 1.08; margin-top: 30px; }
+.hoch .news.ohnebild .mzeichen { width: 84px; }
 .hoch .news.ohnebild .text { top: 620px; }
 
 .hoch .agenda .atitel { left: 212px; top: 66px; font-size: 88px; }

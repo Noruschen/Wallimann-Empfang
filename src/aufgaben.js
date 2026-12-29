@@ -278,7 +278,7 @@ async function solarwebAbrufen(env, db, e, zustand, jetzt, abruf) {
     && faellig(alt.versuch && alt.versuch[name], SOLARWEB_WIEDERHOLEN_MIN, jetzt));
   if (!dran.length) return;
 
-  const fehler = [];
+  const stoerung = { ...(alt.stoerung || {}) }; // je Teil die Meldung, bis er wieder geliefert wird
   await Promise.all(dran.map(async (name) => {
     neu.versuch[name] = jetzt;
     try {
@@ -293,11 +293,13 @@ async function solarwebAbrufen(env, db, e, zustand, jetzt, abruf) {
         throw oeffentlicherFehler('Fronius Solar.web liefert keine Daten. Vielleicht wird die Seite gerade gewartet.');
       }
       neu[name] = { ...lesen[name](json), zeit: jetzt };
+      delete stoerung[name];
     } catch (f) {
-      fehler.push(kurzerFehler(f));
+      stoerung[name] = kurzerFehler(f);
     }
   }));
-  neu.fehler = fehler.length ? fehler[0] : null;
+  neu.stoerung = stoerung;
+  neu.fehler = Object.keys(lesen).map((name) => stoerung[name]).find(Boolean) || null;
   if (neu.jetzt) neu.zeit = neu.jetzt.zeit;
   await speicher.setzeZustand(db, { solar: neu });
 }

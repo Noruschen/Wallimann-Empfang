@@ -6,7 +6,7 @@ Stand: 29.12.2026
 
 Am Empfang der Wallimann Druck AG in Beromünster hängt ein Fernseher im Querformat (Full HD). Er zeigt im Vollbild eine Website. Sie wechselt zwischen der Begrüssung von Besuch, den neusten Artikeln und der Agenda von michelnews.ch und dem Solarstrom der eigenen Anlage (Fronius). Für einen Bildschirm an einem anderen Ort gibt es einen zweiten geheimen Link. Er zeigt nur News und Agenda, ohne Besuche. Alexander Fischer, Stv. Leiter Druck, betreut das Ganze. Er ist kein Programmierer.
 
-Die Website läuft bei Cloudflare (ein Dienst, der Websites betreibt), der Code liegt auf GitHub. Der Fernseher braucht nur einen Browser und eine Internetverbindung. Die Website ist seit dem 25.11.2026 unter `https://empfang.wallimann.workers.dev` veröffentlicht. Ohne geheimen Schlüssel und ohne Passwort gibt sie nichts heraus. Hängt der Fernseher hochkant: Ein gewöhnlicher Fernseher dreht sein Bild nicht selbst. Dafür gibt es auf der Statusseite die Einstellung «Ausrichtung des Fernsehers», die den Inhalt um 90 Grad dreht.
+Die Website läuft bei Cloudflare (ein Dienst, der Websites betreibt), der Code liegt auf GitHub. Der Fernseher braucht nur einen Browser und eine Internetverbindung. Die Website ist seit dem 25.11.2026 unter `https://empfang.wallimann.workers.dev` veröffentlicht. Ohne geheimen Schlüssel und ohne Passwort gibt sie nichts heraus. Die Solar-Seite und die neue Gestaltung von News und Agenda sind gebaut, aber noch nicht veröffentlicht (Stand 29.12.2026). Hängt der Fernseher hochkant: Ein gewöhnlicher Fernseher dreht sein Bild nicht selbst. Dafür gibt es auf der Statusseite die Einstellung «Ausrichtung des Fernsehers», die den Inhalt um 90 Grad dreht.
 
 Von euch brauchen wir den Fernseher richtig eingerichtet, Auskünfte zum Netzwerk und Hilfe bei den Konten.
 
@@ -14,7 +14,7 @@ Von euch brauchen wir den Fernseher richtig eingerichtet, Auskünfte zum Netzwer
 
 Marke und Modell des Fernsehers sind noch nicht bekannt. Darum steht hier alles allgemein. Bitte prüft jeden Punkt am Gerät.
 
-1. **Testseite öffnen und Code melden.** Öffnet im Browser des Fernsehers die Adresse `https://empfang.wallimann.workers.dev/test/`. Die Testseite ist online und enthält keine Besuchsdaten. Die Testseite zeigt die Auflösung, die Schriften und was der Browser kann. Unten steht ein Code, zum Beispiel `1920x1080-11111111111`. Diesen Code meldet Alexander an Claude. Die Seite enthält keine Besuchsdaten.
+1. **Testseite öffnen und Code melden.** Öffnet im Browser des Fernsehers die Adresse `https://empfang.wallimann.workers.dev/test/`. Die Testseite ist online und enthält keine Besuchsdaten. Die Testseite zeigt die Auflösung, die Schriften und was der Browser kann. Unten steht ein Code, zum Beispiel `1920x1080-11111111111`. Diesen Code meldet Alexander an Claude.
 2. **Anzeige-Adresse eintragen.** Die Adresse lautet `https://empfang.wallimann.workers.dev/anzeige/#k=GEHEIMER-SCHLUESSEL`. Der geheime Teil ist lang. Gebt ihn mit der Fernbedienung ein oder speichert die Adresse als Lesezeichen oder als Startseite. Ohne gültigen Schlüssel zeigt die Anzeige nur das Logo. Den echten Schlüssel gibt euch Alexander, er steht nirgends im Projekt. Schickt ihn nicht per E-Mail an Unbeteiligte.
 3. **Energiesparen und Abschalten ausschalten.** Schaltet Energiesparen, automatisches Abschalten, den Bildschirmschoner und «Abschalten bei Inaktivität» aus. Die Bezeichnungen unterscheiden sich je nach Gerät.
 4. **Timer stellen.** Stellt den Ein- und Aus-Timer passend zu den Betriebszeiten: einschalten kurz vor 07:00, ausschalten nach 19:00. Die Betriebszeiten sind Montag bis Freitag. Ausserhalb zeigt die Seite ein schwarzes Bild. Eine Begrüssung hat Vorrang und erscheint auch ausserhalb der Betriebszeiten, sofern der Fernseher dann eingeschaltet ist.
@@ -42,7 +42,7 @@ Das Gerät am Fernseher braucht nur ausgehende Verbindungen ins Internet über H
 | Ausgehend per HTTPS zur Website bei Cloudflare | Anzeige und Daten. Die Adresse lautet `https://empfang.wallimann.workers.dev`. |
 | Nur falls die Solarwerte einmal von einem Zusatzgerät kommen: Verbindung zum Wechselrichter im Firmennetz | Abfrage der Solarwerte. Dafür brauchen wir die IP-Adresse des Wechselrichters. Heute ist das nicht nötig, siehe Abschnitt zu Solar. |
 
-Hinweis: Welche Domains genau freigegeben werden müssen, ist noch offen, bis die Adresse bei Cloudflare bekannt ist. News, Kalender und Solarwerte holt nicht der Fernseher, sondern die Website bei Cloudflare.
+Der Fernseher braucht nur diese eine Adresse: `empfang.wallimann.workers.dev`. News, Bilder, Kalender und Solarwerte holt nicht der Fernseher, sondern die Website bei Cloudflare.
 
 ## Konto empfang.wallimann@outlook.com absichern
 
@@ -92,7 +92,6 @@ Nur für den Ausweichweg bräuchten wir vom Installateur:
 
 1. Marke und Modell des Fernsehers? Kann der Browser nach dem Einschalten von selbst eine Adresse öffnen? Gibt es «Einschalten nach Stromausfall»?
 2. Netzwerkanschluss am Fernseher: WLAN oder Kabel? Welche Einschränkungen gelten (Firewall, Filter)?
-3. Erlaubte Domain: Welche E-Mail-Domain haben Mitarbeitende, die Besuch anmelden dürfen? Angenommen ist `wallimann.ch`. Bitte bestätigen.
-4. Wer sorgt für das Konto `empfang.wallimann@outlook.com` (Absicherung, Zugangsdaten bei der Geschäftsleitung)?
-5. Wollt ihr später ein Postfach im Firmen-Outlook anlegen?
-6. Welche Domains müssen im Firmennetz freigegeben werden, sobald die Adresse bei Cloudflare bekannt ist?
+3. Wer sorgt für das Konto `empfang.wallimann@outlook.com` (Absicherung, Zugangsdaten bei der Geschäftsleitung)?
+4. Wollt ihr später ein Postfach im Firmen-Outlook anlegen?
+5. Ist `empfang.wallimann.workers.dev` im Firmennetz erreichbar, oder müsst ihr die Adresse freigeben?
