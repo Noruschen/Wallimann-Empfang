@@ -48,8 +48,10 @@ function json(daten, status = 200, zusatz = {}) {
   });
 }
 
+// Fassung der Website. Ändert sie sich, lädt sich die Anzeige neu. Im Übergang zählt der Stand auf GitHub,
+// denn von dort kommen die Dateien für den Browser.
 function version(env) {
-  return (env.VERSION && env.VERSION.id) || 'lokal';
+  return env.STAND || (env.VERSION && env.VERSION.id) || 'lokal';
 }
 
 // Einstellungen, wie sie gerade gelten. In der Testversion mit Beispieldaten sind Begrüssung

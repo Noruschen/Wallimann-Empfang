@@ -106,7 +106,7 @@
     zeige('inhalt', true);
 
     $('stand').textContent = s.zeit;
-    $('fassung').textContent = s.version;
+    $('fassung').textContent = String(s.version).slice(0, 8);
 
     var liste = $('hinweise');
     liste.textContent = '';

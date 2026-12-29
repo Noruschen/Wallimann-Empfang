@@ -33,6 +33,17 @@ describe('Übergangs-Einstieg', () => {
     assert.equal(f.mock.calls[0].arguments[0], `https://raw.githubusercontent.com/Noruschen/Wallimann-Empfang/${'a'.repeat(40)}/public/anzeige/anzeige.js`);
   });
 
+  test('ein kurzer Aussetzer bei GitHub fällt nicht auf, und Fehler bleiben nie im Zwischenspeicher', async () => {
+    let mal = 0;
+    const f = mock.method(globalThis, 'fetch', async () => new Response('var a;', { status: ++mal === 1 ? 429 : 200 }));
+    const antwort = await hole('/anzeige/anzeige.js');
+    assert.deepEqual([antwort.status, await antwort.text(), f.mock.callCount()], [200, 'var a;', 2]);
+    assert.deepEqual(f.mock.calls[0].arguments[1].cf, { cacheEverything: true, cacheTtlByStatus: { '200-299': 86400, '300-599': -1 } });
+    mal = 1;
+    mock.method(globalThis, 'fetch', async () => { if (++mal === 2) throw new Error('keine Verbindung'); return new Response('var b;'); });
+    assert.equal(await (await hole('/anzeige/anzeige.js')).text(), 'var b;');
+  });
+
   test('bei einer Störung versucht es der Browser nach 30 Sekunden von selbst wieder, aber nur bei Seiten', async () => {
     quelle(502);
     const seite = await hole('/anzeige/');

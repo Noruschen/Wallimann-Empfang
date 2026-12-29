@@ -5,15 +5,16 @@
 //   1. Alle Tests laufen lassen und die Änderung auf GitHub sichern. Eingespielt wird nur, was dort liegt.
 //   2. node werkzeuge/einspielen.mjs <Ordner>    schreibt schritt1.js und schritt2.js für den neusten Commit
 //   3. schritt1.js im Konnektor ausführen (Werkzeug «execute», Konto von Alexander). Die Website läuft unverändert weiter.
-//   4. https://empfang.wallimann.workers.dev/__laden abrufen, bis alle Dateien mit ihrer Länge dastehen.
+//   4. Die angezeigte Adresse abrufen, bis alle Dateien mit ihrer Länge dastehen. Sie ist jedes Mal zufällig,
+//      damit niemand sonst das Laden auslösen kann.
 //   5. schritt2.js im Konnektor ausführen. Er vergleicht die Prüfsumme und schaltet erst dann um.
 //   6. Nach einer Minute von aussen kontrollieren: Seiten erreichbar, ohne Schlüssel 401, Dateien gleich wie auf GitHub.
 //
 // Geheimnisse bleiben bei Cloudflare stehen (keep_bindings) und kommen hier nie vor.
 
 import { execFileSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { createHash, randomBytes } from 'node:crypto';
+import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 /* global cloudflare, accountId */
@@ -21,7 +22,7 @@ import { join } from 'node:path';
 // ---------- Diese zwei Funktionen laufen im Konnektor, nicht hier ----------
 
 // Schritt 1: Die laufende Fassung bleibt, dazu kommt ein kleiner Zusatz. Er kopiert den neuen Code von GitHub in den Speicher.
-async function schritt1({ stand, dateien, speicher, datenbank, datum }) {
+async function schritt1({ stand, dateien, speicher, datenbank, datum, weg }) {
   const skript = `/accounts/${accountId}/workers/scripts/empfang`;
   const roh = await cloudflare.request({ method: 'GET', path: skript + '/content/v2' });
   const grenze = roh.slice(2, roh.indexOf('\r\n'));
@@ -49,7 +50,7 @@ async function schritt1({ stand, dateien, speicher, datenbank, datum }) {
   form.append('lader.js', new Blob([`import app from './einstieg-uebergang.js';
 export default {
   async fetch(request, env, ctx) {
-    if (new URL(request.url).pathname !== '/__laden') return app.fetch(request, env, ctx);
+    if (new URL(request.url).pathname !== '${weg}') return app.fetch(request, env, ctx);
     const aus = {};
     for (const d of ${JSON.stringify(dateien)}) {
       const r = await fetch('https://raw.githubusercontent.com/Noruschen/Wallimann-Empfang/${stand}/src/' + d);
@@ -103,10 +104,11 @@ const summe = (t) => createHash('sha256').update(t).digest('hex');
 const stand = git('rev-parse', process.argv[3] || 'HEAD').trim();
 if (!git('branch', '-r', '--contains', stand).trim()) { console.log('Dieser Stand liegt noch nicht auf GitHub. Zuerst «git push».'); process.exit(1); }
 const dateien = git('ls-tree', '-r', '--name-only', stand, 'src').trim().split('\n').map((d) => d.slice('src/'.length));
-const einstellungen = readFileSync(new URL('../wrangler.jsonc', import.meta.url), 'utf8');
+const einstellungen = git('show', stand + ':wrangler.jsonc');
 const aus = (muster) => { const m = muster.exec(einstellungen); if (!m) throw new Error('Nicht gefunden in wrangler.jsonc: ' + muster); return m[1]; };
 const angaben = {
   stand, dateien,
+  weg: '/__laden-' + randomBytes(12).toString('hex'),
   pruefsumme: summe(dateien.map((d) => summe(git('show', `${stand}:src/${d}`))).join('')),
   datenbank: aus(/"database_id":\s*"([0-9a-f-]{36})"/),
   speicher: aus(/"kv_namespaces"[\s\S]*?"id":\s*"([0-9a-f]{32})"/),
@@ -115,4 +117,4 @@ const angaben = {
 for (const schritt of [schritt1, schritt2]) {
   writeFileSync(join(ordner, schritt.name + '.js'), `async () => {\n${schritt.toString()}\nreturn ${schritt.name}(${JSON.stringify(angaben)});\n}\n`);
 }
-console.log(`Stand ${stand}\n${dateien.length} Dateien, Prüfsumme ${angaben.pruefsumme}\nGeschrieben: ${join(ordner, 'schritt1.js')} und schritt2.js`);
+console.log(`Stand ${stand}\n${dateien.length} Dateien, Prüfsumme ${angaben.pruefsumme}\nGeschrieben: ${join(ordner, 'schritt1.js')} und schritt2.js\nLaden: https://empfang.wallimann.workers.dev${angaben.weg}`);

@@ -79,15 +79,19 @@ teile.push(async () => {
 teile.push(async () => {
   const { ctx, seite, zustand } = await neueSeite(browser, { liefert: (t) => antwort(t) });
   await merke(seite);
-  zustand.liefert = (t) => ({ ...antwort(t), version: 'v2' });
-  await vor(seite, 1.5 * MIN);
-  const frueh = await lage(seite); // die neue Fassung ist bemerkt, aber noch nicht überall angekommen
-  await vorMitNeuladen(seite, 2 * MIN);
-  const spaet = await lage(seite);
+  let bemerkt = null; // Uhrzeit, zu der die Seite die neue Fassung zum ersten Mal gemeldet bekommt
+  zustand.liefert = (t) => { bemerkt = bemerkt || t; return { ...antwort(t), version: 'v2' }; };
+  let gewartet = null, laeuft = false;
+  for (let i = 0; i < 12 && gewartet === null; i++) {
+    await vorMitNeuladen(seite, 20 * 1000);
+    const s = await lage(seite);
+    if (s.neu) { gewartet = (await seite.evaluate(() => Date.now())) - bemerkt; laeuft = s.laeuft; }
+  }
   await merke(seite);
   await vor(seite, 4 * MIN);
-  const danach = await lage(seite);
-  pruefe('neue Fassung: Die Seite lädt sich genau einmal neu, erst rund 2 Minuten später', !frueh.neu && spaet.neu && spaet.laeuft && !danach.neu, JSON.stringify([frueh, spaet, danach]));
+  const nochmals = (await lage(seite)).neu;
+  pruefe('neue Fassung: Die Seite lädt sich genau einmal neu, erst rund 2 Minuten später',
+    gewartet >= 2 * MIN && gewartet < 3.5 * MIN && laeuft && !nochmals, JSON.stringify({ gewartet, laeuft, nochmals }));
   await ctx.close();
 });
 

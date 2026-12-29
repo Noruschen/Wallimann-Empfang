@@ -167,7 +167,7 @@ Der geheime Kalender-Link (`KALENDER_URL`) und der Präsentations-Link von Froni
 
 ## Eine Änderung veröffentlichen
 
-Heute, im Übergang: Du sagst Claude, was sich ändern soll. Claude macht die Änderung, prüft sie, zeigt sie dir und spielt sie über den verbundenen Cloudflare-Konnektor auf die Website. Die Dateien für den Browser holt die Website dabei aus dem öffentlichen GitHub-Projekt, fest auf den geprüften Stand. Die Website läuft während des Einspielens weiter, und die Anzeige am Fernseher lädt sich danach von selbst neu, innert etwa 3 Minuten.
+Heute, im Übergang: Du sagst Claude, was sich ändern soll. Claude macht die Änderung, prüft sie, zeigt sie dir und spielt sie über den verbundenen Cloudflare-Konnektor auf die Website. Die Dateien für den Browser holt die Website dabei aus dem öffentlichen GitHub-Projekt, fest auf den geprüften Stand. Die Website läuft während des Einspielens weiter, und die Anzeige am Fernseher lädt sich danach von selbst neu: meist innert 3 Minuten, spätestens in der Nacht.
 
 Fragt Claude dabei jedes Mal nach einer Freigabe: Auf `https://claude.ai/customize/connectors` bei Cloudflare das Werkzeug «Execute» auf «Immer erlauben» stellen. Das wirkt ab der nächsten Sitzung. Claude kann dann bei Cloudflare auch ohne Rückfrage ändern und löschen.
 
@@ -175,7 +175,7 @@ Später, sobald GitHub und Cloudflare verbunden sind:
 
 1. Du sagst Claude, was sich ändern soll. Claude macht die Änderung, zeigt sie dir und legt sie nach deinem Einverständnis auf GitHub in den Hauptzweig («main»). Das ist die Hauptversion des Projekts.
 2. Cloudflare bemerkt die Änderung und veröffentlicht sie automatisch. Du musst nichts tun. Die Funktion heisst «Workers Builds».
-3. Die Anzeige am Fernseher lädt sich danach von selbst neu, innert etwa 3 Minuten.
+3. Die Anzeige am Fernseher lädt sich danach von selbst neu, meist innert 3 Minuten, spätestens in der Nacht.
 
 Einstellungen auf der Statusseite brauchen das nicht. Sie gelten innert einer Minute.
 

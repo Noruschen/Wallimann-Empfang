@@ -125,6 +125,15 @@ beforeEach(async () => {
 
 // ---------------------------------------------------------------------------
 
+describe('Fassung der Website', () => {
+  test('im Übergang zählt der Stand auf GitHub, sonst die Kennung von Cloudflare', async () => {
+    const stand = 'a'.repeat(40), kennung = { id: '11111111-2222-3333-4444-555555555555' };
+    assert.equal((await anzeige({ ...env, STAND: stand, VERSION: kennung })).inhalt.version, stand);
+    assert.equal((await anzeige({ ...env, VERSION: kennung })).inhalt.version, kennung.id);
+    assert.equal((await anzeige({ ...env, VERSION: undefined })).inhalt.version, 'lokal');
+  });
+});
+
 describe('Schutz der Anzeige', () => {
   test('ohne geheimen Schlüssel kommen keine Daten', async () => {
     await setzeEinstellungen({ begruessungAn: true });

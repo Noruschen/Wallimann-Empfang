@@ -83,7 +83,12 @@ export async function neueSeite(browser, { zeit = START, liefert, mitSchluessel 
     zustand.aufrufe++;
     if (zustand.offline) return route.abort('internetdisconnected');
     if (zustand.status !== 200) return route.fulfill({ status: zustand.status, contentType: 'application/json', body: '{"ok":false}' });
-    const jetzt = await seite.evaluate(() => Date.now());
+    let jetzt;
+    try {
+      jetzt = await seite.evaluate(() => Date.now());
+    } catch {
+      return route.abort(); // die Seite lädt gerade neu, diese Antwort braucht niemand mehr
+    }
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(zustand.liefert(jetzt)) });
   });
   await seite.goto(basis + '/anzeige/' + (mitSchluessel ? '#k=' + SCHLUESSEL : ''));
