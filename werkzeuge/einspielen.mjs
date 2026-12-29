@@ -3,12 +3,13 @@
 //
 // Ablauf:
 //   1. Alle Tests laufen lassen und die Änderung auf GitHub sichern. Eingespielt wird nur, was dort liegt.
-//   2. node werkzeuge/einspielen.mjs <Ordner>    schreibt schritt1.js und schritt2.js für den neusten Commit
-//   3. schritt1.js im Konnektor ausführen (Werkzeug «execute», Konto von Alexander). Die Website läuft unverändert weiter.
-//   4. Die angezeigte Adresse abrufen, bis alle Dateien mit ihrer Länge dastehen. Sie ist jedes Mal zufällig,
-//      damit niemand sonst das Laden auslösen kann.
-//   5. schritt2.js im Konnektor ausführen. Er vergleicht die Prüfsumme und schaltet erst dann um.
-//   6. Nach einer Minute von aussen kontrollieren: Seiten erreichbar, ohne Schlüssel 401, Dateien gleich wie auf GitHub.
+//   2. node werkzeuge/einspielen.mjs <Ordner>    schreibt alles.js und schritt2.js für den neusten Commit
+//   3. Die angezeigte Adresse im Hintergrund alle paar Sekunden abrufen, bis alle Dateien mit ihrer Länge dastehen.
+//      Sie ist jedes Mal zufällig, damit niemand sonst das Laden auslösen kann.
+//   4. Gleichzeitig alles.js im Konnektor ausführen (Werkzeug «execute», Konto von Alexander): ein Aufruf, eine Freigabe.
+//      Schritt 1 lässt die Website unverändert laufen und lädt den neuen Code. Schritt 2 vergleicht die Prüfsumme
+//      und schaltet erst dann um. Hat das Laden zu lange gedauert: schritt2.js allein ausführen.
+//   5. Nach einer Minute von aussen kontrollieren: Seiten erreichbar, ohne Schlüssel 401, Dateien gleich wie auf GitHub.
 //
 // Geheimnisse bleiben bei Cloudflare stehen (keep_bindings) und kommen hier nie vor.
 
@@ -19,7 +20,7 @@ import { join } from 'node:path';
 
 /* global cloudflare, accountId */
 
-// ---------- Diese zwei Funktionen laufen im Konnektor, nicht hier ----------
+// ---------- Diese drei Funktionen laufen im Konnektor, nicht hier ----------
 
 // Schritt 1: Die laufende Fassung bleibt, dazu kommt ein kleiner Zusatz. Er kopiert den neuen Code von GitHub in den Speicher.
 async function schritt1({ stand, dateien, speicher, datenbank, datum, weg }) {
@@ -56,7 +57,7 @@ export default {
       const r = await fetch('https://raw.githubusercontent.com/Noruschen/Wallimann-Empfang/${stand}/src/' + d);
       if (!r.ok) { aus[d] = 'FEHLER ' + r.status; continue; }
       const t = await r.text();
-      await env.BILDER.put('quelle/' + d, t, { expirationTtl: 3600 });
+      await env.BILDER.put('quelle/${stand}/' + d, t, { expirationTtl: 3600 });
       aus[d] = t.length;
     }
     return new Response(JSON.stringify(aus), { headers: { 'X-Robots-Tag': 'noindex, nofollow', 'Cache-Control': 'no-store', 'Content-Type': 'application/json' } });
@@ -84,7 +85,7 @@ async function schritt2({ stand, dateien, pruefsumme, speicher, datenbank, datum
   })], { type: 'application/json' }));
   let summen = '';
   for (const name of dateien) {
-    const inhalt = await cloudflare.request({ method: 'GET', path: `/accounts/${accountId}/storage/kv/namespaces/${speicher}/values/${encodeURIComponent('quelle/' + name)}` });
+    const inhalt = await cloudflare.request({ method: 'GET', path: `/accounts/${accountId}/storage/kv/namespaces/${speicher}/values/${encodeURIComponent('quelle/' + stand + '/' + name)}` });
     if (typeof inhalt !== 'string') return { eingespielt: false, grund: name + ' ist kein Text.' };
     form.append(name, new Blob([inhalt], { type: 'application/javascript+module' }), name);
     summen += await summe(inhalt);
@@ -95,10 +96,23 @@ async function schritt2({ stand, dateien, pruefsumme, speicher, datenbank, datum
   return { eingespielt: auf.success, stand, zeit: auf.result && auf.result.modified_on, bindungen: einst.result.bindings.map((b) => b.type + ':' + b.name) };
 }
 
+// Beide Schritte in einem Aufruf. Dazwischen bleibt Zeit, bis der Code im Speicher angekommen ist.
+async function alles(angaben) {
+  const eins = await schritt1(angaben);
+  if (!eins.bereit) return eins;
+  let zwei = null;
+  for (const sekunden of [20, 10, 10, 10]) {
+    await new Promise((weiter) => { setTimeout(weiter, sekunden * 1000); });
+    zwei = await schritt2(angaben).catch((e) => ({ eingespielt: false, grund: String(e.message).slice(0, 200) }));
+    if (zwei.eingespielt) break;
+  }
+  return { ...eins, ...zwei };
+}
+
 // ---------- Ab hier läuft es auf diesem Rechner ----------
 
 const ordner = process.argv[2];
-if (!ordner) { console.log('Aufruf: node werkzeuge/einspielen.mjs <Ordner für die zwei Schritte> [Commit]'); process.exit(1); }
+if (!ordner) { console.log('Aufruf: node werkzeuge/einspielen.mjs <Ordner für die zwei Dateien> [Commit]'); process.exit(1); }
 const git = (...angaben) => execFileSync('git', angaben, { encoding: 'utf8', maxBuffer: 1e8 });
 const summe = (t) => createHash('sha256').update(t).digest('hex');
 const stand = git('rev-parse', process.argv[3] || 'HEAD').trim();
@@ -114,7 +128,8 @@ const angaben = {
   speicher: aus(/"kv_namespaces"[\s\S]*?"id":\s*"([0-9a-f]{32})"/),
   datum: aus(/"compatibility_date":\s*"(\d{4}-\d{2}-\d{2})"/),
 };
-for (const schritt of [schritt1, schritt2]) {
-  writeFileSync(join(ordner, schritt.name + '.js'), `async () => {\n${schritt.toString()}\nreturn ${schritt.name}(${JSON.stringify(angaben)});\n}\n`);
+for (const start of [alles, schritt2]) {
+  const teile = start === alles ? [schritt1, schritt2, alles] : [schritt2];
+  writeFileSync(join(ordner, start.name + '.js'), `async () => {\n${teile.map(String).join('\n')}\nreturn ${start.name}(${JSON.stringify(angaben)});\n}\n`);
 }
-console.log(`Stand ${stand}\n${dateien.length} Dateien, Prüfsumme ${angaben.pruefsumme}\nGeschrieben: ${join(ordner, 'schritt1.js')} und schritt2.js\nLaden: https://empfang.wallimann.workers.dev${angaben.weg}`);
+console.log(`Stand ${stand}\n${dateien.length} Dateien, Prüfsumme ${angaben.pruefsumme}\nGeschrieben: ${join(ordner, 'alles.js')} und schritt2.js\nLaden: https://empfang.wallimann.workers.dev${angaben.weg}`);
