@@ -34,7 +34,7 @@ const KOPF = {
   'X-Content-Type-Options': 'nosniff',
   'X-Frame-Options': 'DENY',
   'Referrer-Policy': 'no-referrer',
-  'Content-Security-Policy': "default-src 'self'; img-src 'self' https://michelnews.ch data:; style-src 'self'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+  'Content-Security-Policy': "default-src 'self'; img-src 'self' https://michelnews.ch data:; style-src 'self'; script-src 'self' 'sha256-VH6yn6XXS3vBdttxm5pxLfGScoE7whJTEji2yjAMVO4='; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
 };
 
 function text(inhalt, status) {
@@ -60,7 +60,11 @@ async function holeDatei(request, stand) {
     antwort = null;
   }
   if (antwort && antwort.status === 404) return text('Nicht gefunden', 404);
-  if (!antwort || !antwort.ok) return text('Im Moment nicht erreichbar. Bitte in einer Minute nochmals versuchen.', 503);
+  if (!antwort || !antwort.ok) {
+    const stoerung = text('Im Moment nicht erreichbar. Bitte in einer Minute nochmals versuchen.', 503);
+    if (pfad.endsWith('.html')) stoerung.headers.set('Refresh', '30'); // der Browser versucht es von selbst wieder
+    return stoerung;
+  }
   const fest = pfad.startsWith('/schrift/');
   return new Response(request.method === 'HEAD' ? null : antwort.body, {
     headers: {

@@ -6,6 +6,16 @@
 <meta name="robots" content="noindex, nofollow, noarchive">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="X-UA-Compatible" content="IE=edge">
+<!-- Wird dieses kurze Skript geändert, muss seine Prüfsumme in public/_headers und src/einstieg-uebergang.js mit (siehe Test) -->
+<script>
+/* Notfall: Fehlt beim Laden eine Datei, zum Beispiel während einer Aktualisierung, lädt sich die Seite nach 30 Sekunden neu */
+window.addEventListener('error', function (e) {
+  var art = e.target && e.target.nodeName;
+  if ((art === 'SCRIPT' || art === 'LINK') && !window.notfall) {
+    window.notfall = setTimeout(function () { location.reload(); }, 30000);
+  }
+}, true);
+</script>
 <link rel="stylesheet" href="/anzeige/anzeige.css">
 </head>
 <body class="d1">

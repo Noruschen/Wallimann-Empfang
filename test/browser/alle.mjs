@@ -4,7 +4,7 @@
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
-const dateien = ['anzeige.mjs', 'inhalte.mjs', 'solar.mjs', 'gestaltung.mjs'];
+const dateien = ['anzeige.mjs', 'inhalte.mjs', 'solar.mjs', 'gestaltung.mjs', 'stoerung.mjs'];
 
 const laeufe = dateien.map((name) => new Promise((fertig) => {
   const p = spawn(process.execPath, [fileURLToPath(new URL(name, import.meta.url))]);

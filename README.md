@@ -35,7 +35,7 @@ npm test
 
 Die Tests prüfen Zeitlogik, Kalender, News, Solar, Schutz und Ausfälle. Sie brauchen kein Internet.
 
-Zusätzlich gibt es Prüfungen im echten Browser (Ausfall des Internets, Neuladen ohne Internet, Wechsel der Ansichten). Sie brauchen das Werkzeug Playwright, das bewusst nicht zum Projekt gehört: zuerst `npm start`, dann in einem zweiten Fenster `npm run test:browser`. Das startet vier Dateien gleichzeitig (Begrüssung und Ausfälle, News und Agenda, Gestaltung, Solar) und dauert rund eine halbe Minute.
+Zusätzlich gibt es Prüfungen im echten Browser (Ausfall des Internets, Neuladen ohne Internet, Wechsel der Ansichten). Sie brauchen das Werkzeug Playwright, das bewusst nicht zum Projekt gehört: zuerst `npm start`, dann in einem zweiten Fenster `npm run test:browser`. Das startet fünf Dateien gleichzeitig (Begrüssung und Ausfälle, News und Agenda, Gestaltung, Solar, Störungen beim Laden) und dauert rund eine halbe Minute.
 
 ## Dokumente
 
@@ -55,7 +55,7 @@ Zusätzlich gibt es Prüfungen im echten Browser (Ausfall des Internets, Neulade
 | `public/anzeige/` | Die Anzeige für den Fernseher (HTML, CSS, altes JavaScript für ältere TV-Browser) |
 | `public/status/` | Statusseite mit Einstellungen, Hilfsseite für zufällige Schlüssel |
 | `public/test/` | Testseite für den Browser des Fernsehers, ohne Besuchsdaten |
-| `public/sw.js` | Offline-Speicher: Die Anzeige startet auch ohne Internet |
+| `public/sw.js` | Offline-Speicher: Die Anzeige startet auch ohne Internet oder bei einer Störung des Servers |
 | `src/worker.js` | Der Server bei Cloudflare: gibt Daten nur mit Schlüssel oder Passwort heraus |
 | `src/aufgaben.js` | Zeitgesteuerte Abrufe: Kalender, News, Bilder, Aufräumen, Warnungen |
 | `src/lib/kalender.js` | Liest den Kalender (ICS) und wendet die Regeln für Besuche an |
@@ -66,6 +66,7 @@ Zusätzlich gibt es Prüfungen im echten Browser (Ausfall des Internets, Neulade
 | `public/schrift/` | Schriften. Inter (wie michelnews.ch) sowie Nunito, Figtree und Architects Daughter, alle unter der SIL Open Font License |
 | `src/lib/zeit.js` | Zeitlogik in der Zeitzone Europe/Zurich |
 | `src/einstellungen.js` | Standardwerte aller Einstellungen |
+| `src/einstieg-uebergang.js`, `werkzeuge/einspielen.mjs` | Nur für den Übergang, bis GitHub und Cloudflare verbunden sind: holt die Dateien für den Browser von GitHub, und bereitet das Einspielen über den Cloudflare-Konnektor vor |
 | `test/` | Tests und gespeicherte Kopien (Startseite von michelnews.ch, Beispielkalender) |
 | `wrangler.jsonc` | Einstellungen für Cloudflare, ohne Geheimnisse |
 

@@ -1,7 +1,7 @@
 /*
   Offline-Speicher der Anzeige (Service Worker).
   Er legt die Anzeige samt Schriften, Logo, Zeichnung des Hauses und News-Bildern im Browser ab.
-  So startet die Anzeige auch ohne Internet, zum Beispiel nach einem Neuladen.
+  So startet die Anzeige auch ohne Internet oder bei einer Störung des Servers, zum Beispiel nach einem Neuladen.
   Daten von Besuchen werden hier nie gespeichert: Alles unter /api/ geht immer direkt ins Netz.
 */
 var SPEICHER = 'empfang-v4';
@@ -77,21 +77,21 @@ self.addEventListener('fetch', function (ereignis) {
     return;
   }
 
-  // Alles andere: zuerst aus dem Netz (damit Änderungen sofort ankommen), ohne Netz aus dem Speicher
+  // Alles andere: zuerst aus dem Netz (damit Änderungen sofort ankommen). Ohne Netz oder bei einer
+  // Störung des Servers (zum Beispiel während einer Aktualisierung) aus dem Speicher.
   var schluessel = url.pathname;
+  function ausSpeicher(sonst) {
+    return caches.open(SPEICHER).then(function (c) { return c.match(schluessel); })
+      .then(function (treffer) { return treffer || sonst || new Response('', { status: 503 }); });
+  }
   ereignis.respondWith(
     fetch(anfrage).then(function (antwort) {
-      if (antwort && antwort.ok) {
+      if (antwort.status >= 500) { return ausSpeicher(antwort); }
+      if (antwort.ok) {
         var kopie = antwort.clone();
         caches.open(SPEICHER).then(function (c) { c.put(schluessel, kopie); });
       }
       return antwort;
-    }).catch(function () {
-      return caches.open(SPEICHER).then(function (c) {
-        return c.match(schluessel).then(function (treffer) {
-          return treffer || new Response('', { status: 503 });
-        });
-      });
-    })
+    }, function () { return ausSpeicher(null); })
   );
 });

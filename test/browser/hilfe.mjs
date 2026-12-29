@@ -1,4 +1,4 @@
-// Gemeinsame Werkzeuge der Browser-Prüfungen (anzeige.mjs, inhalte.mjs, solar.mjs, gestaltung.mjs).
+// Gemeinsame Werkzeuge der Browser-Prüfungen (anzeige.mjs, inhalte.mjs, solar.mjs, gestaltung.mjs, stoerung.mjs).
 // Playwright gehört bewusst nicht zu den Abhängigkeiten des Projekts. Fehlt es, bricht der Test mit einem Hinweis ab.
 
 import { createRequire } from 'node:module';
@@ -66,7 +66,7 @@ export const mitAgenda = (z, zusatz = {}) => {
 export const besuch = (zeit, firma, name = null) => ({ von: zeit - 10 * MIN, bis: zeit + 30 * MIN, firma, name });
 
 // Mit «beiBild» gibt es zu jeder Adresse /newsbild/… ein kleines Bild, und die Funktion erfährt, welches geholt wurde.
-export async function neueSeite(browser, { zeit = START, liefert, mitSchluessel = true, breite = 1920, hoehe = 1080, beiBild } = {}) {
+export async function neueSeite(browser, { zeit = START, liefert, mitSchluessel = true, breite = 1920, hoehe = 1080, beiBild, basis = BASIS } = {}) {
   const ctx = await browser.newContext({ viewport: { width: breite, height: hoehe } });
   if (beiBild) {
     await ctx.route('**/newsbild/*', (route) => {
@@ -86,7 +86,7 @@ export async function neueSeite(browser, { zeit = START, liefert, mitSchluessel 
     const jetzt = await seite.evaluate(() => Date.now());
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(zustand.liefert(jetzt)) });
   });
-  await seite.goto(BASIS + '/anzeige/' + (mitSchluessel ? '#k=' + SCHLUESSEL : ''));
+  await seite.goto(basis + '/anzeige/' + (mitSchluessel ? '#k=' + SCHLUESSEL : ''));
   await vor(seite, 2500);
   return { ctx, seite, zustand, fehler };
 }

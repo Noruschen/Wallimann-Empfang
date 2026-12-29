@@ -98,6 +98,7 @@
   var letzterErfolg = null;    // Laufzeit beim letzten erfolgreichen Abruf
   var zeitAnker = null;        // { server: Millisekunden, laufzeit: Wert von laufzeit() }
   var geladeneVersion = null;
+  var versionsUhr = null;      // läuft, sobald eine neue Fassung veröffentlicht ist
   var gesperrt = false;        // Server hat den Schlüssel abgelehnt
 
   var modus = '';              // 'begruessung', 'inhalt', 'schwarz'
@@ -1100,9 +1101,10 @@
   function pruefeVersion(version) {
     if (!version) { return; }
     if (geladeneVersion === null) { geladeneVersion = version; return; }
-    if (version !== geladeneVersion) {
-      // Neue Fassung veröffentlicht: Seite holt sie von selbst
-      ladeNeu('version', 10 * 60 * 1000);
+    if (version !== geladeneVersion && !versionsUhr) {
+      // Neue Fassung veröffentlicht: Die Seite holt sie von selbst, aber erst nach 2 Minuten.
+      // Bis dahin ist sie auf allen Servern von Cloudflare angekommen.
+      versionsUhr = window.setTimeout(function () { versionsUhr = null; ladeNeu('version', 10 * 60 * 1000); }, 2 * 60 * 1000);
     }
   }
 
