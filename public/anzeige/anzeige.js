@@ -408,7 +408,8 @@
     if (tag) {
       p = mitte;
       h += '<g transform="translate(' + p[0].toFixed(1) + ' ' + p[1].toFixed(1) + ')">';
-      h += '<circle r="104" fill="' + PAPIER + '"/>';
+      // Ein schmaler heller Rand hebt die Sonne ab. Grösser darf er nicht sein: Am Abend würde er die Dachkante unterbrechen.
+      h += '<circle r="68" fill="' + PAPIER + '"/>';
       var strahlen = '';
       // Strahl 0 zeigt nach rechts, 3 nach unten, 6 nach links, 9 nach oben
       var verdeckt = !art || art === 'sonnig' ? 0 : art === 'leichtbewoelkt' ? 4 : 7;
