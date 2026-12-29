@@ -145,13 +145,15 @@ export function baueAnzeigeAntwort({ jetzt, einstellungen: e, besuche, news, age
   // Ist der letzte erfolgreiche Abruf des Kalenders älter als 15 Minuten, gibt es keine
   // Begrüssung: Ein abgesagter Besuch soll nicht stehen bleiben.
   const kalenderFrisch = typeof kalenderErfolg === 'number' && jetzt - kalenderErfolg <= KALENDER_MAX_ALTER_MS;
+  const veranstaltungen = e.agendaNachArtikeln > 0 ? agendaFuerAnzeige(agenda || []) : [];
   return {
     ok: true,
     zeit: jetzt,
     zone: zoneInfo(jetzt),
     begruessungen: e.begruessungAn && kalenderFrisch ? begruessungenFuerAnzeige(besuche, jetzt, e) : [],
     news: newsFuerAnzeige(news),
-    agenda: e.agendaNachArtikeln > 0 ? agendaFuerAnzeige(agenda || []) : [],
+    agenda: veranstaltungen.slice(0, e.agendaAnzahl),
+    agendaMehr: veranstaltungen.length > e.agendaAnzahl, // die Linie auf der Agenda-Seite geht dann weiter
     solar: solarFuerAnzeige(solar, jetzt, e),
     einstellungen: {
       dauerAnsichtSek: e.dauerAnsichtSek,

@@ -2,7 +2,7 @@
 
 Eine kleine Website für den Fernseher am Empfang der Wallimann Druck AG. Sie läuft im Vollbild und wechselt zwischen vier Ansichten: Begrüssung von Besuch, die neusten Artikel von michelnews.ch, die Agenda von michelnews.ch und der Solarstrom der eigenen Anlage. Ohne Besuch laufen zwei Artikel, dann die Agenda mit den nächsten vier Veranstaltungen, dann zwei Artikel, dann der Solarstrom.
 
-**Stand 29.12.2026:** Die Website ist unter `https://empfang.wallimann.workers.dev` veröffentlicht. Ohne geheimen Schlüssel und ohne Passwort gibt sie nichts heraus. Frei zugänglich sind nur die Testseite für den Fernseher (`/test/`) und eine Vorschau mit Beispieldaten (`/vorschau`). Die Begrüssung ist ausgeschaltet, bis sie am Fernseher am Empfang geprüft ist. Die Solar-Seite ist gebaut und wartet auf die Freigabe der Vorschau.
+**Stand 29.12.2026:** Die Website ist unter `https://empfang.wallimann.workers.dev` veröffentlicht. Ohne geheimen Schlüssel und ohne Passwort gibt sie nichts heraus. Frei zugänglich sind nur die Testseite für den Fernseher (`/test/`) und eine Vorschau mit Beispieldaten (`/vorschau`). Die Begrüssung ist ausgeschaltet, bis sie am Fernseher am Empfang geprüft ist. Die Solar-Seite und die neue Gestaltung von News und Agenda sind gebaut und warten auf die Freigabe der Vorschau.
 
 Dieses Projekt ist öffentlich einsehbar. Es enthält darum keine Geheimnisse und keine echten Kundennamen. Alle Besuche in Beispielen und Tests sind erfunden (Firmen und Personen). Die Artikel und Veranstaltungen in den Beispielen stammen von der öffentlichen Seite michelnews.ch.
 
@@ -63,7 +63,7 @@ Zusätzlich gibt es Prüfungen im echten Browser (Ausfall des Internets, Neulade
 | `src/lib/solarweb.js` | Liest die Werte der Solaranlage von Fronius Solar.web |
 | `src/lib/sonne.js` | Sonnenaufgang und Sonnenuntergang in Beromünster, für die Solar-Seite |
 | `public/bild/haus-solar.png` | Zeichnung des Wallimann-Hauses mit der Solaranlage, aus dem 3D-Modell der Vorschau der neuen Wallimann-Website |
-| `public/schrift/` | Schriften. Besley und Inter (wie michelnews.ch) sowie Nunito, Figtree und Architects Daughter, alle unter der SIL Open Font License |
+| `public/schrift/` | Schriften. Inter (wie michelnews.ch) sowie Nunito, Figtree und Architects Daughter, alle unter der SIL Open Font License |
 | `src/lib/zeit.js` | Zeitlogik in der Zeitzone Europe/Zurich |
 | `src/einstellungen.js` | Standardwerte aller Einstellungen |
 | `test/` | Tests und gespeicherte Kopien (Startseite von michelnews.ch, Beispielkalender) |
@@ -83,7 +83,7 @@ Zusätzlich gibt es Prüfungen im echten Browser (Ausfall des Internets, Neulade
 
 **Begrüssung nur mit frischen Daten.** Der Server gibt einen Namen erst kurz vor dem Zeitfenster heraus und nur, wenn der Kalender in den letzten 15 Minuten geladen wurde. Die Anzeige zeigt ihn nur, wenn sie in den letzten 2 Minuten Kontakt zum Server hatte, und speichert Namen nie auf dem Gerät.
 
-**News und Agenda im Stil von michelnews.ch.** Das Bild eines Artikels füllt den Bildschirm, die Überschrift steht im Bild, wie beim Aufmacher auf michelnews.ch. Schriften (Besley und Inter), das Rot und das Blau der Agenda sind von dort übernommen, das rote M ebenfalls. Auf michelnews.ch kennzeichnet das M nur Artikel für Abonnenten, hier steht es auf jedem Artikel. Ob das so bleiben darf, ist offen (siehe «docs/offene-punkte.md»). Passt ein Bild schlecht zum Bildschirm (Hochformat auf einem Fernseher im Querformat oder umgekehrt, oder sehr kleines Bild), erscheint es ganz, und rundherum liegt dasselbe Bild unscharf im Hintergrund. So wird kein Kopf abgeschnitten. Die Begrüssung behält ihre eigene Gestaltung.
+**Aufbau wie auf den News-Bildschirmen in Bus und Poststelle.** Das Bild eines Artikels füllt den Bildschirm, darin stehen die Rubrik auf Rot und eine grosse, fette Schlagzeile. Die Agenda ist gezeichnet wie die Liste der nächsten Halte im Bus: eine Linie mit Punkten, links das Datum, rechts Titel, Ort und Bild, die nächste Veranstaltung auf Weiss. Der Balken unten hat einen Abschnitt pro Seite, der laufende füllt sich, solange die Seite steht. Datum und Uhrzeit stehen auf jeder Seite am selben Ort. Die Schrift Inter, das Rot, das Blau der Agenda und das rote M stammen von michelnews.ch. Auf michelnews.ch kennzeichnet das M nur Artikel für Abonnenten, hier steht es auf jedem Artikel. Ob das so bleiben darf, ist offen (siehe «docs/offene-punkte.md»). Passt ein Bild schlecht zum Bildschirm (Hochformat auf einem Fernseher im Querformat oder umgekehrt, oder sehr kleines Bild), erscheint es ganz, und rundherum liegt dasselbe Bild unscharf im Hintergrund. So wird kein Kopf abgeschnitten. Die Begrüssung behält ihre eigene Gestaltung.
 
 **Agenda ohne zusätzlichen Abruf.** Die Agenda steht auf der Startseite von michelnews.ch, die für die News ohnehin geholt wird. Gezeigt werden die nächsten vier Veranstaltungen, die noch nicht vorbei sind. Die Bilder der Agenda sind die kleinen Vorschaubilder der Startseite (360 × 272 Pixel), grössere liefert die Seite dort nicht.
 
@@ -113,4 +113,5 @@ Zusätzlich gibt es Prüfungen im echten Browser (Ausfall des Internets, Neulade
 - Die Rechenzeit bei Cloudflare über längere Zeit.
 - Der Browser des Fernsehers am Empfang und die Begrüssung auf diesem Fernseher.
 - Der E-Mail-Versand.
-- Die Solar-Seite auf dem Fernseher am Empfang, und die Werte von Fronius über mehrere Tage.
+- Die neue Gestaltung mit dem Balken und die Solar-Seite auf dem Fernseher am Empfang. Geprüft sind sie im Browser Chromium, quer und hochkant.
+- Die Werte von Fronius über mehrere Tage.

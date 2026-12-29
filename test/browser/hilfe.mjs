@@ -58,7 +58,7 @@ const AGENDA = [
   { id: 'v5', titel: 'Fünfter Eintrag', ort: 'Neudorf', rubrik: 'Musik', von: '2026-12-05', bis: '2026-12-05', bild: BILD },
 ];
 export const mitAgenda = (z, zusatz = {}) => {
-  const a = antwort(z, { agenda: AGENDA, ...zusatz });
+  const a = antwort(z, { agenda: AGENDA, agendaMehr: true, ...zusatz });
   a.einstellungen = { ...a.einstellungen, agendaNachArtikeln: 2, dauerAgendaSek: 20, ...(zusatz.einstellungen || {}) };
   return a;
 };
@@ -101,6 +101,16 @@ export const sicht = (seite) => seite.evaluate(() => {
     schwarz: document.getElementById('schwarz').className.includes('an'),
     uhr: document.getElementById('zeit').innerText,
     datum: document.getElementById('datum').innerText,
+  };
+});
+
+// Der Balken unten als Text: x = fertig, > = läuft, . = kommt noch. Dazu die Dauer des laufenden Abschnitts in ms.
+export const balken = (seite) => seite.evaluate(() => {
+  const abschnitte = [...document.querySelectorAll('#balken .abschnitt')];
+  const laeuft = abschnitte.find((a) => a.firstChild.style.transform === 'scaleX(1)');
+  return {
+    text: abschnitte.map((a) => (a === laeuft ? '>' : a.className.includes('fertig') ? 'x' : '.')).join(''),
+    dauer: laeuft ? parseFloat(window.getComputedStyle(laeuft.firstChild).transitionDuration) * 1000 : 0,
   };
 });
 

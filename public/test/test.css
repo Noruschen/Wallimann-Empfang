@@ -18,6 +18,9 @@ h2 { font-size: 1.7rem; margin: 1.2rem 0 0.5rem; color: #d10a11; }
 .vorschau a:focus { outline: 0.3rem solid #1d1d1b; }
 .spalten { width: 100%; }
 .spalte { float: left; width: 48%; margin-right: 2%; }
+/* Hochkant: die zweite Spalte steht darunter, die drei Knöpfe passen auf eine Zeile */
+.hoch .spalte { float: none; width: 100%; margin-right: 0; }
+.hoch .vorschau { font-size: 1.2rem; }
 table { border-collapse: collapse; width: 100%; font-size: 1.35rem; }
 td { padding: 0.25rem 0.6rem 0.25rem 0; border-bottom: 1px solid #d9d5cc; vertical-align: top; }
 td.ja { color: #1a7a3a; font-weight: bold; }

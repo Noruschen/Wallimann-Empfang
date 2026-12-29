@@ -88,6 +88,7 @@ window.EMPFANG_DEMO = function (art) {
     begruessungen: [],
     news: [],
     agenda: [],
+    agendaMehr: true,
     solar: null
   };
   if (art === 'begruessung') { d.begruessungen = [besuche[0]]; }
@@ -96,7 +97,7 @@ window.EMPFANG_DEMO = function (art) {
   else if (art === 'news') { d.news = news; d.agenda = agenda; }
   else if (art === 'nurnews') { d.news = news; }
   else if (art === 'agenda') { d.agenda = agenda; }
-  else if (art === 'agendaschwierig') { d.agenda = agendaSchwierig; }
+  else if (art === 'agendaschwierig') { d.agenda = agendaSchwierig; d.agendaMehr = false; }
   else if (art === 'newsklein') { d.news = [news[9]]; }
   else if (art === 'newshoch') { d.news = [news[3]]; }
   else if (art === 'newsohnebild') { d.news = [{ id: 99, titel: 'Gemeindeversammlung genehmigt das Budget 2027 ohne Gegenstimme', ort: 'Beromünster', rubrik: 'Politik', datum: '25.11.2026', bild: null }]; }

@@ -70,7 +70,7 @@ input[type="text"], input[type="number"], input[type="password"], input[type="em
   border: 2px solid #5f5d58;
   border-radius: 10px;
 }
-input[type="checkbox"] { width: 22px; height: 22px; }
+input[type="checkbox"] { width: 22px; height: 22px; accent-color: #d10a11; }
 fieldset { border: 0; border-top: 2px solid #d9d5cc; margin: 18px 0 0; padding: 12px 0 0; }
 legend { font-size: 18px; padding: 0 10px 0 0; }
 
@@ -87,6 +87,8 @@ legend { font-size: 18px; padding: 0 10px 0 0; }
 }
 .knopf.rot { background: #d10a11; border-color: #d10a11; color: #ffffff; }
 .knopf:disabled { opacity: 0.5; cursor: default; }
+input + .knopf { margin-top: 14px; }
+.knopfzeile + .klein { margin-top: 14px; }
 
 @media (max-width: 600px) {
   .tabelle thead { display: none; }

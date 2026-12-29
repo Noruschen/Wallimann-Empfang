@@ -24,6 +24,8 @@
   var VERSCHIEBEN_MS = 4 * 60 * 1000;  // feste Elemente leicht verschieben, gegen Einbrennen
   var BILD_MAX_VERGROESSERN = 2.2;     // Bilder höchstens so stark vergrössern
   var BILD_MIN_SICHTBAR = 0.7;         // füllt das Bild sein Feld, muss mindestens so viel davon sichtbar bleiben
+  var BALKEN_MAX = 6;                  // so viele Abschnitte hat der Balken unten höchstens
+  var BALKEN_LUECKE = 16;
   var SPEICHER = 'empfang.';
 
   var STANDARD = {
@@ -38,7 +40,6 @@
   };
 
   var WOCHENTAGE = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
-  var WOCHENTAGE_KURZ = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
   var MONATE = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
   var VERSCHIEBUNGEN = [[0, 0], [6, 4], [-6, 4], [-6, -4], [6, -4], [0, 6], [8, 0], [0, -6], [-8, 0]];
 
@@ -104,6 +105,7 @@
   var folienSchluessel = '';
   var position = -1;
   var naechsterWechsel = 0;
+  var standzeitMs = 0;         // so lange steht die laufende Seite
   var obenA = true;            // welche Ebene gerade sichtbar ist
   var letzterTakt = laufzeit();
   var verschiebung = 0;
@@ -226,7 +228,8 @@
     return h;
   }
 
-  // News im Stil von michelnews.ch: Das Bild füllt den Bildschirm, der Text steht im Bild.
+  // News wie auf den Bildschirmen in Bus und Poststelle: Das Bild füllt den Bildschirm, darin stehen
+  // die Rubrik auf Rot und die Schlagzeile gross und fett. Zeichen, Rot und Schrift sind von michelnews.ch.
   function htmlNews(n) {
     var meta = [];
     if (n.ort) { meta.push(text(n.ort)); }
@@ -237,9 +240,11 @@
     h += '<div class="verlauf"></div>';
     h += '<img class="mzeichen" src="/bild/michelnews-m.png" alt="michelnews">';
     h += '<div class="text">';
-    if (n.rubrik) { h += '<div class="rubrik">' + text(n.rubrik) + '</div>'; }
-    h += '<div class="titel passend" data-min="52" data-max="' + (hochkant ? 590 : 340) + '">' + text(n.titel) + '</div>';
-    if (meta.length) { h += '<div class="meta">' + meta.join(' - ') + '</div>'; }
+    h += '<div class="marke">';
+    if (n.rubrik) { h += '<span class="rubrik">' + text(n.rubrik) + '</span>'; }
+    if (meta.length) { h += '<span class="meta">' + meta.join(', ') + '</span>'; }
+    h += '</div>';
+    h += '<div class="titel passend" data-min="60" data-max="' + (hochkant ? 560 : 362) + '">' + text(n.titel) + '</div>';
     h += '</div></div>';
     return h;
   }
@@ -255,43 +260,48 @@
     return t[2] + '.' + t[1] + '.';
   }
 
-  // Datum einer Veranstaltung: «Heute, 26.11.2026», «Sa, 28.11.2026», «bis 29.11.2026»
-  // (läuft schon) oder «28.11. bis 29.11.2026».
+  // Tag als Date (UTC), auf Wunsch einige Tage später
+  function alsTag(iso, tageSpaeter) {
+    var t = String(iso).split('-');
+    return new Date(Date.UTC(+t[0], +t[1] - 1, +t[2] + (tageSpaeter || 0)));
+  }
+
+  // Datum einer Veranstaltung, erste Zeile gross, zweite klein: «28.11.» und «Samstag», «Heute» und «25.11.»,
+  // «28.11.» und «bis 29.11.» (mehrere Tage) oder «bis 29.11.» und «Sonntag» (läuft schon).
   function agendaDatum(a, heute) {
     var von = String(a.von || '');
     var bis = String(a.bis || von);
-    var jahr = bis.split('-')[0];
-    if (bis === von) {
-      var t = von.split('-');
-      var tag = WOCHENTAGE_KURZ[new Date(Date.UTC(+t[0], +t[1] - 1, +t[2])).getUTCDay()] || '';
-      return (von === heute ? 'Heute' : tag) + ', ' + tagMonat(von) + jahr;
+    if (von < heute) {
+      return bis === heute ? ['Heute', 'letzter Tag'] : ['bis ' + tagMonat(bis), WOCHENTAGE[alsTag(bis).getUTCDay()]];
     }
-    if (von <= heute) { return 'bis ' + tagMonat(bis) + jahr; }
-    return tagMonat(von) + ' bis ' + tagMonat(bis) + jahr;
+    var name = von === heute ? 'Heute' : von === alsTag(heute, 1).toISOString().substring(0, 10) ? 'Morgen' : '';
+    if (bis !== von) { return [name || tagMonat(von), 'bis ' + tagMonat(bis)]; }
+    return name ? [name, tagMonat(von)] : [tagMonat(von), WOCHENTAGE[alsTag(von).getUTCDay()]];
   }
 
-  // Agenda von michelnews.ch: die nächsten Veranstaltungen nebeneinander auf blauem Grund
-  function htmlAgenda(liste, heute) {
+  // Agenda von michelnews.ch, gezeichnet wie die Anzeige der nächsten Halte im Bus: eine Linie mit
+  // Punkten, links das Datum, rechts Titel und Ort. Die nächste Veranstaltung ist weiss hinterlegt.
+  function htmlAgenda(liste, heute, mehr) {
     var h = '<div class="ansicht agenda n' + liste.length + '">';
     h += '<img class="mzeichen" src="/bild/michelnews-m.png" alt="michelnews">';
-    h += '<div class="atitel">Agenda</div>';
+    h += '<div class="atitel">Agenda<span>michelnews.ch</span></div>';
     for (var i = 0; i < liste.length; i++) {
       var a = liste[i];
-      h += '<div class="karte k' + (i + 1) + '">';
-      // Feld ohne Bild: grosses Datum. Läuft die Veranstaltung schon, steht dort ihr letzter Tag.
-      var grossesDatum = tagMonat(a.bis && a.bis !== a.von && a.von <= heute ? a.bis : a.von);
-      h += '<div class="kbild' + (a.bild ? '' : ' ohne') + '"><div class="kgross">' + text(grossesDatum) + '</div></div>';
-      h += '<div class="kdatum">' + text(agendaDatum(a, heute)) + '</div>';
-      h += '<div class="ktitel passend" data-min="30" data-max="' + (hochkant ? 236 : 224) + '">' + text(a.titel) + '</div>';
-      h += '<div class="kmarken">';
-      if (a.rubrik) { h += '<span class="kmarke">' + text(a.rubrik) + '</span>'; }
-      if (a.ort) { h += '<span class="kmarke">' + text(a.ort) + '</span>'; }
-      h += '</div></div>';
+      var letzter = i === liste.length - 1;
+      var datum = agendaDatum(a, heute);
+      var wo = [];
+      if (a.ort) { wo.push(text(a.ort)); }
+      if (a.rubrik) { wo.push(text(a.rubrik)); }
+      h += '<div class="halt h' + (i + 1) + (i ? '' : ' erster') + (letzter ? ' letzter' : '') + (datum[0] === 'Heute' ? ' heute' : '') + (a.bild ? '' : ' ohne') + '">';
+      h += '<div class="linie"></div>';
+      if (letzter && mehr) { h += '<div class="linie weiter"></div>'; } // es gibt noch mehr Veranstaltungen
+      h += '<div class="punkt"></div>';
+      h += '<div class="wann"><b>' + text(datum[0]) + '</b> ' + text(datum[1]) + '</div>';
+      h += '<div class="was"><div class="zelle"><div class="ktitel passend" data-min="36" data-max="' + (hochkant ? 184 : 130) + '">' + text(a.titel) + '</div>';
+      h += '<div class="wo">' + wo.join(', ') + '</div></div></div>';
+      h += '<div class="kbild"></div></div>';
     }
-    h += '<div class="trenner t1"></div><div class="trenner t2"></div><div class="trenner t3"></div>';
-    h += '<div class="aquelle">Alle Veranstaltungen auf michelnews.ch</div>';
-    h += '</div>';
-    return h;
+    return h + '</div>';
   }
 
   // ---------- Solar-Seite ----------
@@ -413,7 +423,7 @@
       h += '<path d="M24 -56 A60 60 0 1 0 56 24 A46 46 0 1 1 24 -56 Z" fill="#ffffff" stroke="' + STIFT + '" stroke-width="6" stroke-linejoin="round"/>';
       if (art !== 'nebel') { h += linie('M-46 16 L-30 -30 M-38 32 L-14 -36 M-24 44 L-6 4 M-8 52 L2 30', 3); }
       h += wetterZeichnung(art, true) + '</g>';
-      var sterne = [[372, 78, 12], [486, 36, 8], [900, 34, 9], [1112, 128, 12], [262, 150, 8]];
+      var sterne = [[372, 78, 12], [486, 42, 8], [800, 36, 8], [1168, 30, 11], [262, 150, 8]];
       for (i = 0; i < sterne.length; i++) {
         var a = sterne[i];
         h += linie('M' + (a[0] - a[2]) + ' ' + a[1] + ' h' + (2 * a[2]) + ' M' + a[0] + ' ' + (a[1] - a[2]) + ' v' + (2 * a[2]), 4);
@@ -447,7 +457,7 @@
     h += '<path d="' + kurve + 'L' + x(ende[0]) + ' ' + grund + 'L' + x(liste[0][0]) + ' ' + grund + 'Z" fill="url(#schraffur)" opacity="0.6"/>';
     h += linie(kurve, 6, ROT);
     // Abends leitet quer schon der Satz darüber die Kurve ein
-    if (hochkant || jetzt < unter) { h += '<text class="titel2" x="4" y="26">Verlauf heute</text>'; }
+    if (hochkant || jetzt < unter) { h += '<text class="titel2" x="4" y="' + (hochkant ? 38 : 26) + '">Verlauf heute</text>'; }
     h += linie('M4 ' + grund + ' H' + (breit - 4), 4);
     // Mittag als Anhaltspunkt, dazu Auf- und Untergang an den Enden
     var o = ortszeit(auf);
@@ -540,17 +550,7 @@
     for (var i = 0; i < teile.length; i++) {
       var t = teile[i];
       var min = parseInt(t.getAttribute('data-min'), 10) || 40;
-      var maxHoehe;
-      var vorgabe = parseInt(t.getAttribute('data-max'), 10);
-      if (vorgabe) {
-        maxHoehe = vorgabe;
-      } else if (t.className.indexOf('titel') >= 0) {
-        var feld = t.parentNode;
-        var rubrik = feld.querySelector('.rubrik');
-        maxHoehe = feld.clientHeight - 150 - (rubrik ? rubrik.offsetHeight + 34 : 0);
-      } else {
-        maxHoehe = hochkant ? 660 : 380;
-      }
+      var maxHoehe = parseInt(t.getAttribute('data-max'), 10) || (hochkant ? 660 : 380);
       var groesse = parseInt(window.getComputedStyle(t).fontSize, 10) || 100;
       var runden = 0;
       // Zuerst: Das längste Wort soll auf eine Zeile passen, damit kein Wort mitten drin umbricht.
@@ -662,11 +662,12 @@
 
   // Kopfzeile passend zur Ansicht: über News und Agenda durchsichtig, sonst weiss mit Logo.
   // Die Solar-Seite ist immer im hellen Wallimann-Design, auch wenn für die Begrüssung ein anderes gewählt ist.
-  function setzeRahmen(folie) {
+  function setzeRahmen(folie, ohneBild) {
     var k = 'rahmen';
-    if (folie && folie.art === 'news') { k = 'rahmen voll vnews'; }
+    if (folie && folie.art === 'news') { k = 'rahmen voll vnews' + (ohneBild ? ' vrot' : ''); }
     if (folie && folie.art === 'agenda') { k = 'rahmen voll vagenda'; }
     if (folie && folie.art === 'solar') { k = 'rahmen vsolar'; }
+    if (folie && folie.art === 'standard') { k = 'rahmen vstandard'; }
     if (el('rahmen').className !== k) { el('rahmen').className = k; }
   }
 
@@ -685,7 +686,10 @@
       neu.className = 'ebene sichtbar';
       alt.className = 'ebene';
       obenA = !obenA;
-      setzeRahmen(folie);
+      setzeRahmen(folie, !!neu.querySelector('.ohnebild'));
+      // Die Seite steht ab jetzt ihre volle Zeit, auch wenn das Laden des Bildes gedauert hat
+      naechsterWechsel = laufzeit() + standzeitMs;
+      zeigeBalken();
       // Die alte Ebene leeren, sobald sie ausgeblendet ist. Hat unterdessen die nächste Seite begonnen, steht
       // deren Inhalt schon in dieser Ebene (sie wartet vielleicht noch auf ihr Bild) und muss bleiben.
       window.setTimeout(function () { if (lauf === ebenenLauf && alt.className === 'ebene') { alt.innerHTML = ''; } }, 1500);
@@ -710,7 +714,7 @@
       window.setTimeout(function () { weiter(false); }, 4000);
       bild.src = folie.daten.bild;
     } else if (folie && folie.art === 'agenda') {
-      // Die Bilder der Karten laden. Eingeblendet wird, sobald alle da sind, spätestens nach 3 Sekunden.
+      // Die Bilder der Veranstaltungen laden. Eingeblendet wird, sobald alle da sind, spätestens nach 3 Sekunden.
       var felder = neu.querySelectorAll('.kbild');
       var offen = 0;
       var gezeigt = false;
@@ -721,7 +725,7 @@
         var ende = function (ok) {
           if (erledigt) { return; }
           erledigt = true;
-          if (ok) { feld.style.backgroundImage = 'url("' + adresse + '")'; } else { feld.className = 'kbild ohne'; }
+          if (ok) { feld.style.backgroundImage = 'url("' + adresse + '")'; } else { feld.parentNode.className += ' ohne'; }
           offen--;
           if (offen <= 0) { zeige(); }
         };
@@ -747,16 +751,49 @@
     }
   }
 
-  function zeigePunkte() {
-    // Punkte gibt es nur bei mehreren Besuchen gleichzeitig. Im Wechsel von News, Agenda und Solarstrom
-    // wären es über fünfzehn, das hilft niemandem.
-    var h = '';
-    if (modus === 'begruessung' && folien.length > 1) {
-      for (var j = 0; j < folien.length; j++) {
-        h += '<span class="punkt' + (j === position ? ' aktiv' : '') + '"></span>';
-      }
+  // Zu welchem Block die laufende Seite gehört: { anzahl, stelle }. Ein Block sind die News bis und mit der
+  // nächsten Agenda oder Solar-Seite. Laufen sehr viele News hintereinander, wird der Block geteilt.
+  function block() {
+    if (modus === 'begruessung') { return { anzahl: folien.length, stelle: position }; }
+    var von = position, bis = position;
+    while (von > 0 && folien[von - 1].art === 'news') { von--; }
+    while (bis < folien.length - 1 && folien[bis].art === 'news') { bis++; }
+    var anzahl = bis - von + 1;
+    var stelle = position - von;
+    if (anzahl > BALKEN_MAX) {
+      var teil = Math.ceil(anzahl / Math.ceil(anzahl / BALKEN_MAX));
+      var davor = Math.floor(stelle / teil) * teil;
+      anzahl = Math.min(teil, anzahl - davor);
+      stelle -= davor;
     }
-    el('punkte').innerHTML = h;
+    return { anzahl: anzahl, stelle: stelle };
+  }
+
+  // Der Balken unten, wie auf den News-Bildschirmen in Bus und Poststelle: ein Abschnitt pro Seite. Der
+  // laufende Abschnitt füllt sich, solange die Seite steht. Bei einer einzigen Seite gibt es keinen Balken.
+  function zeigeBalken() {
+    var feld = el('balken');
+    var h = '';
+    var i;
+    var b = folien.length > 1 ? block() : { anzahl: 0 };
+    for (i = 0; i < b.anzahl; i++) {
+      h += '<div class="abschnitt' + (i < b.stelle ? ' fertig' : '') + '"><div class="fuellung"></div></div>';
+    }
+    feld.innerHTML = h;
+    if (!h) { return; }
+    var breite = (feld.offsetWidth - BALKEN_LUECKE * (b.anzahl - 1)) / b.anzahl;
+    for (i = 0; i < b.anzahl; i++) {
+      feld.childNodes[i].style.left = Math.round(i * (breite + BALKEN_LUECKE)) + 'px';
+      feld.childNodes[i].style.width = Math.round(breite) + 'px';
+    }
+    var laeuft = feld.childNodes[b.stelle].firstChild;
+    if (laeuft.offsetWidth) { // das Lesen der Breite sorgt dafür, dass die Füllung bei null beginnt
+      var s = laeuft.style;
+      s.webkitTransition = '-webkit-transform ' + standzeitMs + 'ms linear';
+      s.transition = 'transform ' + standzeitMs + 'ms linear';
+      s.webkitTransform = 'scaleX(1)';
+      s.transform = 'scaleX(1)';
+    }
   }
 
   // ---------- Abspielliste ----------
@@ -798,7 +835,8 @@
       var alleAgenda = (daten && daten.agenda) || [];
       var nachAgenda = einstellungen().agendaNachArtikeln;
       var agenda = [];
-      var kennungAgenda = 'a' + heute;
+      var mehrAgenda = !!(daten && daten.agendaMehr);
+      var kennungAgenda = 'a' + heute + (mehrAgenda ? '+' : '');
       for (i = 0; i < alleAgenda.length && agenda.length < 4 && nachAgenda > 0; i++) {
         if (alleAgenda[i] && alleAgenda[i].von && String(alleAgenda[i].bis || alleAgenda[i].von) >= heute) {
           agenda.push(alleAgenda[i]);
@@ -813,11 +851,11 @@
         if (solar && (i + 1) % nach === 0) {
           liste.push({ art: 'solar', id: 's' + i, daten: solar });
         } else if (agenda.length && (i + 1) % nachAgenda === 0) {
-          liste.push({ art: 'agenda', id: kennungAgenda, daten: agenda, heute: heute });
+          liste.push({ art: 'agenda', id: kennungAgenda, daten: agenda, heute: heute, mehr: mehrAgenda });
         }
       }
       // Gibt es weniger News als der Abstand verlangt, kommt die Agenda einmal am Schluss
-      if (agenda.length && news.length < nachAgenda) { liste.push({ art: 'agenda', id: kennungAgenda, daten: agenda, heute: heute }); }
+      if (agenda.length && news.length < nachAgenda) { liste.push({ art: 'agenda', id: kennungAgenda, daten: agenda, heute: heute, mehr: mehrAgenda }); }
       if (solar && news.length < nach) { liste.push({ art: 'solar', id: 's', daten: solar }); }
       if (!liste.length) { liste.push({ art: 'standard', id: 'standard', daten: null }); }
     } else {
@@ -838,15 +876,15 @@
     var html;
     if (f.art === 'begruessung') { html = htmlBegruessung(f.daten); }
     else if (f.art === 'news') { html = htmlNews(f.daten); }
-    else if (f.art === 'agenda') { html = htmlAgenda(f.daten, f.heute); }
+    else if (f.art === 'agenda') { html = htmlAgenda(f.daten, f.heute, f.mehr); }
     else if (f.art === 'solar') { html = htmlSolar(f.daten, serverJetzt()); }
     else { html = htmlStandard(); }
-    zeigeEbene(html, f);
-    zeigePunkte();
     var dauer = einstellungen().dauerAnsichtSek;
     if (f.art === 'begruessung') { dauer = einstellungen().dauerBesuchSek; }
     if (f.art === 'agenda' || f.art === 'solar') { dauer = einstellungen().dauerAgendaSek; } // hier gibt es mehr zu lesen
-    naechsterWechsel = laufzeit() + dauer * 1000;
+    standzeitMs = dauer * 1000;
+    naechsterWechsel = laufzeit() + standzeitMs;
+    zeigeEbene(html, f);
   }
 
   function takt() {
@@ -913,6 +951,7 @@
       zone: antwort.zone || (daten && daten.zone) || null,
       news: antwort.news || [],
       agenda: antwort.agenda || [],
+      agendaMehr: !!antwort.agendaMehr,
       solar: antwort.solar || null,
       einstellungen: antwort.einstellungen || (daten && daten.einstellungen) || null
     };
@@ -920,8 +959,8 @@
       begruessungen = antwort.begruessungen || [];
       zeitAnker = { server: antwort.zeit, laufzeit: laufzeit() };
       letzterErfolg = laufzeit();
-      // Auf dem Gerät gespeichert werden nur News, Agenda, Solar und Einstellungen, nie Namen von Besuchen
-      merke('daten', { zone: daten.zone, news: daten.news, agenda: daten.agenda, solar: daten.solar, einstellungen: daten.einstellungen });
+      // Auf dem Gerät gespeichert werden nur die Felder von «daten» oben, nie Namen von Besuchen
+      merke('daten', daten);
       pruefeVersion(antwort.version);
     }
   }
@@ -1055,7 +1094,7 @@
 
     if (demo && typeof window.EMPFANG_DEMO === 'function') {
       var d = window.EMPFANG_DEMO(demo);
-      daten = { zone: d.zone, news: d.news, agenda: d.agenda || [], solar: d.solar, einstellungen: d.einstellungen };
+      daten = { zone: d.zone, news: d.news, agenda: d.agenda || [], agendaMehr: d.agendaMehr, solar: d.solar, einstellungen: d.einstellungen };
       begruessungen = d.begruessungen;
       zeitAnker = { server: d.zeit, laufzeit: laufzeit() };
     } else {

@@ -7,11 +7,13 @@
 
   function el(id) { return document.getElementById(id); }
 
-  // Grundgrösse so wählen, dass die Seite in Breite und Höhe ins Fenster passt (gedacht für 16:9)
+  // Grundgrösse so wählen, dass die Seite in Breite und Höhe ins Fenster passt, quer (16:9) und hochkant (9:16)
   function passeAn() {
     var b = window.innerWidth || document.documentElement.clientWidth || 1920;
     var h = window.innerHeight || document.documentElement.clientHeight || 1080;
-    document.documentElement.style.fontSize = Math.min(b / 100, h / 56.25) + 'px';
+    var hoch = h > b;
+    document.body.className = hoch ? 'hoch' : '';
+    document.documentElement.style.fontSize = (hoch ? Math.min(b / 64, h / 92) : Math.min(b / 100, h / 56.25)) + 'px';
   }
   passeAn();
   window.onresize = passeAn;
@@ -50,9 +52,11 @@
   zeile(b, 'Fenster des Browsers', breite + ' x ' + hoehe);
   zeile(b, 'Bildschirm laut Gerät', (window.screen ? screen.width + ' x ' + screen.height : 'unbekannt'));
   zeile(b, 'Pixelverhältnis', String(window.devicePixelRatio || 1));
-  var verhaeltnis = breite / hoehe;
-  zeile(b, 'Format', Math.abs(verhaeltnis - 16 / 9) < 0.03 ? '16:9, passt' : 'nicht genau 16:9 (' + verhaeltnis.toFixed(2) + '), vermutlich sind Leisten des Browsers sichtbar',
-    Math.abs(verhaeltnis - 16 / 9) < 0.03 ? 'ja' : 'nein');
+  // Lange Seite geteilt durch kurze Seite: So gilt dieselbe Prüfung quer und hochkant
+  var format = hoehe > breite ? '9:16 (hochkant)' : '16:9 (quer)';
+  var verhaeltnis = Math.max(breite, hoehe) / Math.min(breite, hoehe);
+  var passt = Math.abs(verhaeltnis - 16 / 9) < 0.03;
+  zeile(b, 'Format', passt ? format + ', passt' : 'nicht genau ' + format + ', vermutlich sind Leisten des Browsers sichtbar', passt ? 'ja' : 'nein');
 
   // ---------- Fähigkeiten ----------
   pruefung('1 Daten nachladen (XMLHttpRequest)', true, function () { return typeof XMLHttpRequest !== 'undefined'; });

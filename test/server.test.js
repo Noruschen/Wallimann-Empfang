@@ -780,9 +780,23 @@ describe('Agenda von michelnews.ch', () => {
     assert.equal(titel.includes('Lesung mit Laura Vogt aus «Das Jahr des Kalks»'), false);
     setzeZeit(START + 4 * 24 * 60 * MIN); // Sonntag, 29.11.2026: die Ausstellung bis 29.11. läuft noch
     titel = (await anzeige()).inhalt.agenda.map((a) => a.titel);
-    assert.deepEqual(titel, ['Adventskonzert 2026', 'Geboren werden', 'Geboren werden', 'Geboren werden']);
+    // «Geboren werden» steht auf michelnews.ch dreimal mit demselben letzten Tag, auf dem Bildschirm nur einmal
+    assert.deepEqual(titel, ['Adventskonzert 2026', 'Geboren werden', 'Heimrunde Unihockey Beromünster, Junioren/innen E', 'Kerzenziehen']);
     setzeZeit(START + 5 * 24 * 60 * MIN); // Montag, 30.11.2026: alles vorbei
     assert.deepEqual((await anzeige()).inhalt.agenda, []);
+    assert.equal((await anzeige()).inhalt.agendaMehr, false);
+  });
+
+  test('die Antwort sagt, ob es mehr Veranstaltungen gibt, als auf die Seite passen', async () => {
+    await takt(quelle());
+    let r = (await anzeige()).inhalt;
+    assert.deepEqual([r.agenda.length, r.agendaMehr], [4, true]);
+    setzeZeit(START + 4 * 24 * 60 * MIN); // Sonntag, 29.11.2026: noch fünf verschiedene
+    r = (await anzeige()).inhalt;
+    assert.deepEqual([r.agenda.length, r.agendaMehr], [4, true]);
+    await setzeEinstellungen({ agendaNachArtikeln: 0 });
+    r = (await anzeige()).inhalt;
+    assert.deepEqual([r.agenda.length, r.agendaMehr], [0, false]);
   });
 
   test('mit der Einstellung 0 gibt es keine Agenda, weniger als vier Einträge lassen sich einstellen', async () => {

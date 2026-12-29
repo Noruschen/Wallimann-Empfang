@@ -84,10 +84,17 @@ async function beispielTakt(env, jetzt) {
 }
 
 // Die nächsten Veranstaltungen: alles, was heute in Zürcher Zeit noch nicht vorbei ist.
-async function ladeAgenda(env, e, jetzt, beispiel) {
+// Auf michelnews.ch steht dieselbe Veranstaltung manchmal mehrfach (zum Beispiel eine Ausstellung mit
+// mehreren Terminen). Sähen zwei Zeilen auf dem Bildschirm gleich aus, bleibt nur die erste.
+async function ladeAgenda(env, e, jetzt, beispiel, anzahl) {
   if (!(e.agendaNachArtikeln > 0)) return [];
-  if (beispiel) return beispielAgenda((tage) => datumIso(jetzt, tage)).slice(0, e.agendaAnzahl);
-  return speicher.ladeAgenda(env.DB, datumIso(jetzt), e.agendaAnzahl);
+  const heute = datumIso(jetzt);
+  const zeilen = beispiel ? beispielAgenda((tage) => datumIso(jetzt, tage)) : await speicher.ladeAgenda(env.DB, heute, 30);
+  const gesehen = new Set();
+  return zeilen.filter((a) => {
+    const zeile = JSON.stringify([a.titel, a.ort, a.bis, a.von < heute ? '' : a.von]);
+    return !gesehen.has(zeile) && gesehen.add(zeile);
+  }).slice(0, anzahl);
 }
 
 // ---------- Anzeige ----------
@@ -132,7 +139,7 @@ async function anzeige(request, env, ctx) {
       ? speicher.ladeBesuche(env.DB, jetzt - (e.nachlaufMin + 1) * 60000, jetzt + (e.vorlaufMin + 5) * 60000)
       : [],
     beispiel ? BEISPIEL_NEWS.slice(0, e.newsAnzahl) : speicher.ladeNews(env.DB, e.newsAnzahl),
-    ladeAgenda(env, e, jetzt, beispiel),
+    ladeAgenda(env, e, jetzt, beispiel, e.agendaAnzahl + 1), // eine mehr, damit die Anzeige weiss, ob es weitergeht
   ]);
 
   const antwort = baueAnzeigeAntwort({
@@ -270,7 +277,7 @@ async function statusDaten(env) {
   const [besuche, bilderOffen, agenda] = await Promise.all([
     speicher.ladeBesuche(env.DB, heute, heute + 50 * 60 * 60 * 1000),
     speicher.zaehleOffeneBilder(env.DB),
-    ladeAgenda(env, e, jetzt, beispiel),
+    ladeAgenda(env, e, jetzt, beispiel, e.agendaAnzahl),
   ]);
   const ag = zustand.agenda || {};
   const externSchluessel = await externerSchluessel(env);

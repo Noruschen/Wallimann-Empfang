@@ -1,11 +1,11 @@
 // Prüfungen der Anzeige in einem echten Browser (Chromium über Playwright), Teil 2.
-// News im Stil von michelnews.ch, Agenda und der Wechsel dazwischen.
+// News, Agenda, der Wechsel dazwischen und der Balken unten.
 //
 // Aufruf: zuerst «npm start» in einem zweiten Fenster, dann «npm run test:browser».
 // Das startet die drei Dateien anzeige.mjs, inhalte.mjs und solar.mjs gleichzeitig.
 
 import {
-  starteBrowser, ende, pruefe, neueSeite, vor, sicht, antwort, besuch, solarwerte, mitAgenda, BILD, START, NEWS,
+  starteBrowser, ende, pruefe, neueSeite, vor, sicht, antwort, besuch, solarwerte, mitAgenda, balken, BILD, START, NEWS,
 } from './hilfe.mjs';
 
 const browser = await starteBrowser();
@@ -26,24 +26,27 @@ const browser = await starteBrowser();
   await ctx.close();
 }
 
-// ---------- 2. News im Stil von michelnews.ch und Agenda ----------
+// ---------- 2. News und Agenda wie auf den Bildschirmen in Bus und Poststelle ----------
 const kopf = (seite) => seite.evaluate(() => ({
   rahmen: document.getElementById('rahmen').className,
   logo: window.getComputedStyle(document.querySelector('.logo')).opacity,
-  punkte: window.getComputedStyle(document.getElementById('punkte')).display,
+  uhr: ['fontFamily', 'fontSize', 'color'].map((x) => window.getComputedStyle(document.getElementById('zeit'))[x]).join(' '),
 }));
 {
   const { ctx, seite, fehler } = await neueSeite(browser, { liefert: (z) => mitAgenda(z) });
   // Alle 4 Sekunden nachsehen, was läuft. Gleiche Ansichten hintereinander zählen als eine.
   const proben = [];
+  const balkenFolge = [];
   let agendaSicht = null;
   let agendaKopf = null;
   let newsKopf = null;
   for (let i = 0; i < 26; i++) {
     const s = await sicht(seite);
-    if (s.art.startsWith('agenda') && !agendaSicht) { agendaSicht = s; agendaKopf = await kopf(seite); }
     // Das Ausblenden des Logos dauert 0.9 Sekunden echte Zeit, darum kurz warten
+    if (s.art.startsWith('agenda') && !agendaSicht) { await seite.waitForTimeout(1100); agendaSicht = s; agendaKopf = await kopf(seite); }
     if (s.art.startsWith('news') && i === 1) { await seite.waitForTimeout(1100); newsKopf = await kopf(seite); }
+    const b = await balken(seite);
+    if (balkenFolge[balkenFolge.length - 1] !== b.text + ' ' + b.dauer) { balkenFolge.push(b.text + ' ' + b.dauer); }
     proben.push(s.art.startsWith('agenda') ? 'A' : s.text.split(' ').find((w) => /Erster|Zweiter|Dritter|Vierter/.test(w))?.[0] || '?');
     await vor(seite, 2800);
   }
@@ -57,10 +60,14 @@ const kopf = (seite) => seite.evaluate(() => ({
   pruefe('Agenda zeigt die nächsten vier Veranstaltungen, vergangene und die fünfte fehlen',
     agendaSicht && agendaSicht.art === 'agenda n4' && t.includes('Agenda') && t.includes('Lesung im Gartensaal') && t.includes('Ausstellung im Stift')
     && t.includes('Adventsmarkt') && t.includes('Heimrunde') && !t.includes('Schon vorbei') && !t.includes('Fünfter Eintrag'), t);
-  pruefe('Agenda schreibt das Datum aus: Heute, Wochentag, Zeitraum mit «bis»',
-    t.includes('Heute, 25.11.2026') && t.includes('bis 29.11.2026') && t.includes('Sa, 28.11.2026') && t.includes('28.11. bis 29.11.2026'), t);
-  pruefe('Kopfzeile über der Agenda: durchsichtig, ohne Logo, ohne Punkte', agendaKopf && agendaKopf.rahmen === 'rahmen voll vagenda' && agendaKopf.logo === '0' && agendaKopf.punkte === 'none', JSON.stringify(agendaKopf));
-  pruefe('Kopfzeile über den News: durchsichtig, ohne Logo', newsKopf && newsKopf.rahmen === 'rahmen voll vnews' && newsKopf.logo === '0', JSON.stringify(newsKopf));
+  pruefe('Agenda nennt den Tag: Heute, Wochentag, Zeitraum mit «bis»',
+    t.includes('Heute 25.11. Lesung') && t.includes('bis 29.11. Sonntag Ausstellung') && t.includes('28.11. Samstag Adventsmarkt') && t.includes('28.11. bis 29.11. Heimrunde'), t);
+  pruefe('Kopfzeile über der Agenda: durchsichtig, ohne Logo', agendaKopf && agendaKopf.rahmen === 'rahmen voll vagenda' && agendaKopf.logo === '0', JSON.stringify(agendaKopf));
+  pruefe('Kopfzeile über den News ohne Bild: durchsichtig, ohne Logo', newsKopf && newsKopf.rahmen === 'rahmen voll vnews vrot' && newsKopf.logo === '0', JSON.stringify(newsKopf));
+  pruefe('die Uhr hat auf News und Agenda dieselbe Schrift und Grösse',
+    newsKopf && agendaKopf && newsKopf.uhr.replace(/ rgb.*/, '') === agendaKopf.uhr.replace(/ rgb.*/, '') && newsKopf.uhr.includes('Nunito'), JSON.stringify([newsKopf, agendaKopf]));
+  pruefe('Balken unten: ein Abschnitt pro Seite bis zur Agenda, der laufende füllt sich so lange, wie die Seite steht',
+    balkenFolge.slice(0, 6).join(' | ') === '>.. 12000 | x>. 12000 | xx> 20000 | >.. 12000 | x>. 12000 | xx> 20000', balkenFolge.join(' | '));
   const r = await seite.evaluate(() => ({ gehackt: window.gehackt === 1 }));
   pruefe('Text aus der Agenda wird nie als HTML ausgeführt', !r.gehackt, JSON.stringify(r));
   pruefe('keine Skriptfehler mit Agenda', fehler.length === 0, fehler.join(' | '));
@@ -82,16 +89,20 @@ const kopf = (seite) => seite.evaluate(() => ({
       rubrik: a.querySelector('.rubrik').innerText,
       zeichen: !!a.querySelector('.mzeichen'),
       schrift: window.getComputedStyle(a.querySelector('.titel')).fontFamily,
+      fett: window.getComputedStyle(a.querySelector('.titel')).fontWeight,
+      geladen: document.fonts.check('800 100px Inter'),
     };
   });
   pruefe('News mit Bild: Bild über den ganzen Bildschirm, Titel im Bild, Rubrik, Ort und Datum, Zeichen von michelnews',
     m.klasse.startsWith('ansicht news') && !m.klasse.includes('ohnebild') && m.bild.startsWith('url("data:') && m.feld.l <= 0 && m.feld.t <= 0 && m.feld.r >= 1920 && m.feld.b >= 1080
-    && m.titel.t > 540 && m.titel.b < 1080 && m.meta === 'Gunzwil - 25.11.2026' && m.rubrik === 'Mosaik' && m.zeichen && m.schrift.includes('Besley'), JSON.stringify(m));
+    && m.titel.t > 540 && m.titel.b < 1080 && m.meta === 'Gunzwil, 25.11.2026' && m.rubrik === 'Mosaik' && m.zeichen && m.schrift.startsWith('Inter') && m.fett === '800' && m.geladen, JSON.stringify(m));
+  pruefe('eine einzige Seite: kein Balken', (await balken(seite)).text === '');
   await ctx.close();
 }
 {
   // Begrüssung behält die weisse Kopfzeile mit Logo
   const { ctx, seite } = await neueSeite(browser, { liefert: (z) => mitAgenda(z, { begruessungen: [besuch(START, 'Muster Verpackungen AG')] }) });
+  await seite.waitForTimeout(1100); // beim Start blendet das Logo in 0.9 Sekunden ein
   const k = await kopf(seite);
   pruefe('Begrüssung: Kopfzeile mit Logo bleibt, auch wenn News und Agenda bereitstehen', (await sicht(seite)).art === 'begruessung' && k.rahmen === 'rahmen' && k.logo === '1', JSON.stringify(k));
   await ctx.close();
@@ -131,16 +142,44 @@ const kopf = (seite) => seite.evaluate(() => ({
   await ctx.close();
 }
 {
-  // Hochkant: zwei Karten nebeneinander, zwei darunter, Titel passen in die Karte
-  const { ctx, seite } = await neueSeite(browser, { breite: 1080, hoehe: 1920, liefert: (z) => { const a = mitAgenda(z); a.news = []; return a; } });
-  const m = await seite.evaluate(() => {
-    const k = Array.from(document.querySelectorAll('.ebene.sichtbar .karte')).map((e) => { const b = e.getBoundingClientRect(); return { l: Math.round(b.left), t: Math.round(b.top), r: Math.round(b.right), b: Math.round(b.bottom) }; });
-    const zuBreit = Array.from(document.querySelectorAll('.ebene.sichtbar .ktitel')).filter((e) => e.scrollWidth > e.clientWidth + 1).length;
-    return { hoch: document.body.className.includes('hoch'), k, zuBreit };
-  });
-  pruefe('Agenda hochkant: zwei Karten oben, zwei unten, alles auf dem Bildschirm',
-    m.hoch && m.k.length === 4 && m.k[0].t === m.k[1].t && m.k[2].t > m.k[0].b && m.k[2].t === m.k[3].t && m.k[1].l > m.k[0].r
-    && m.k.every((x) => x.l >= 0 && x.r <= 1080 && x.b <= 1920) && m.zuBreit === 0, JSON.stringify(m));
+  // Der Balken bei vielen News ohne Agenda, bei mehreren Besuchen und bei einem einzigen Besuch
+  const viele = Array.from({ length: 10 }, (_, i) => ({ ...NEWS[0], id: 'n' + i, titel: 'Artikel ' + (i + 1) }));
+  const { ctx, seite, zustand } = await neueSeite(browser, { liefert: (z) => antwort(z, { news: viele }) });
+  const folge = [];
+  for (let i = 0; i < 11; i++) { folge.push((await balken(seite)).text); await vor(seite, 10800); }
+  pruefe('Balken bei zehn News ohne Agenda: zwei Blöcke zu fünf Abschnitten', folge.join(' ') === '>.... x>... xx>.. xxx>. xxxx> >.... x>... xx>.. xxx>. xxxx> >....', folge.join(' '));
+  zustand.liefert = (z) => antwort(z, { news: viele, begruessungen: [besuch(z, 'Muster Verpackungen AG'), besuch(z, 'Beispiel Verlag AG')] });
+  await vor(seite, 61000);
+  const zwei = await balken(seite);
+  pruefe('Balken bei zwei Besuchen: zwei Abschnitte zu je 10 Sekunden', (await sicht(seite)).art === 'begruessung' && zwei.text.length === 2 && zwei.text.includes('>') && zwei.dauer === 10000, JSON.stringify(zwei));
+  zustand.liefert = (z) => antwort(z, { news: viele, begruessungen: [besuch(z, 'Muster Verpackungen AG')] });
+  await vor(seite, 75000);
+  pruefe('ein einziger Besuch: kein Balken', (await sicht(seite)).art === 'begruessung' && (await balken(seite)).text === '', JSON.stringify(await balken(seite)));
+  await ctx.close();
+}
+// Lage der Zeilen auf der Agenda: alles auf dem Bildschirm, nichts liegt aufeinander
+const lage = (seite) => seite.evaluate(() => {
+  const r = (e) => { const b = e.getBoundingClientRect(); return { l: Math.round(b.left), t: Math.round(b.top), r: Math.round(b.right), b: Math.round(b.bottom) }; };
+  const v = document.querySelector('.ebene.sichtbar');
+  return {
+    hoch: document.body.className.includes('hoch'), balken: r(document.getElementById('balken')), kopf: r(document.getElementById('zeit')),
+    zeilen: [...v.querySelectorAll('.halt')].map((h) => ({ klasse: h.className, zeile: r(h), wann: r(h.querySelector('.wann')), was: r(h.querySelector('.zelle')), bild: r(h.querySelector('.kbild')), punkt: r(h.querySelector('.punkt')) })),
+    zuBreit: [...v.querySelectorAll('.ktitel')].filter((e) => e.scrollWidth > e.clientWidth + 1).length,
+    weiter: v.querySelectorAll('.weiter').length,
+  };
+});
+for (const [name, breite, hoehe] of [['quer', 1920, 1080], ['hochkant', 1080, 1920]]) {
+  const lang = 'Adventskonzert der Musikgesellschaft mit anschliessender Festwirtschaft im Mehrzweckgebäude';
+  const { ctx, seite } = await neueSeite(browser, { breite, hoehe, liefert: (z) => { const a = mitAgenda(z); a.news = []; a.agenda[3] = { ...a.agenda[3], titel: lang }; return a; } });
+  const m = await lage(seite);
+  const z = m.zeilen;
+  pruefe('Agenda ' + name + ': vier Zeilen untereinander, alles auf dem Bildschirm und über dem Balken',
+    m.hoch === (name === 'hochkant') && z.length === 4 && z.every((x, i) => (i === 0 || x.zeile.t >= z[i - 1].zeile.b) && x.was.t >= x.zeile.t && x.was.b <= x.zeile.b && x.bild.r <= breite && x.bild.b <= x.zeile.b)
+    && z[0].zeile.t > m.kopf.b && z[3].bild.b < m.balken.t && z[3].was.b < m.balken.t, JSON.stringify(m));
+  pruefe('Agenda ' + name + ': Text und Bild berühren sich nicht, ohne Bild gehört dem Text die ganze Breite',
+    m.zuBreit === 0 && z.filter((x) => !x.klasse.includes('ohne')).length === 3 && z.every((x) => (x.klasse.includes('ohne') ? x.was.r > x.bild.l && x.was.r <= breite - 60 : x.was.r < x.bild.l) && x.punkt.r < x.was.l), JSON.stringify(z));
+  pruefe('Agenda ' + name + ': nur der Punkt von heute ist rot, die Linie geht weiter, weil es mehr Termine gibt',
+    m.weiter === 1 && z.filter((x) => x.klasse.includes('heute')).length === 1 && z[0].klasse.includes('erster heute'), JSON.stringify(z.map((x) => x.klasse)));
   await ctx.close();
 }
 
