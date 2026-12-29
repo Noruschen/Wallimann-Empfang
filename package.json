@@ -6,7 +6,8 @@
   "description": "Empfangsbildschirm der Wallimann Druck AG: Begrüssung, News und Solarstrom",
   "scripts": {
     "start": "wrangler dev --port 8787 --var BEISPIELDATEN:1 --var ANZEIGE_SCHLUESSEL:beispiel-schluessel-nur-lokal --var ANZEIGE_SCHLUESSEL_EXTERN:beispiel-schluessel-extern-lokal --var STATUS_PASSWORT:beispiel",
-    "test": "node --test \"test/*.test.js\""
+    "test": "node --test \"test/*.test.js\"",
+    "test:browser": "node test/browser/alle.mjs"
   },
   "devDependencies": {
     "wrangler": "^4.168.0"

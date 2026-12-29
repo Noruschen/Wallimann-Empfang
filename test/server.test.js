@@ -236,7 +236,7 @@ describe('Schutz der Anzeige', () => {
     assert.equal(start.antwort.headers.get('location'), '/test/');
     const vorschau = await rufe('/vorschau');
     assert.equal(vorschau.status, 302);
-    assert.equal(vorschau.antwort.headers.get('location'), '/anzeige/?demo=news');
+    assert.equal(vorschau.antwort.headers.get('location'), '/anzeige/?demo=alles');
   });
 
   test('unbekannte Adressen unter /api/ geben nichts heraus', async () => {
@@ -907,7 +907,10 @@ describe('Solar', () => {
     assert.equal((await sende({ leistungKw: -5 })).status, 400);
     assert.equal((await sende({ leistungKw: 42.5, tagesertragKwh: 180, zeit: 1 })).status, 200);
     const s = (await anzeige()).inhalt.solar;
-    assert.deepEqual(s, { zeit: START, beispiel: false, leistungKw: 42.5, tagesertragKwh: 180 });
+    assert.deepEqual([s.zeit, s.beispiel, s.leistungKw, s.heuteKwh, s.gesamtKwh, s.wetter], [START, false, 42.5, 180, null, null]);
+    // Tageszeiten für den Sonnenbogen: 25.11.2026, 07:45 und 16:43 Zürcher Zeit
+    assert.ok(Math.abs(s.sonne.auf - Date.UTC(2026, 10, 25, 6, 45)) < 3 * MIN);
+    assert.ok(Math.abs(s.sonne.unter - Date.UTC(2026, 10, 25, 15, 43)) < 3 * MIN);
   });
 
   test('Werte älter als 10 Minuten: Solar-Ansicht wird ausgelassen', async () => {
@@ -926,7 +929,8 @@ describe('Solar', () => {
     await setzeEinstellungen({ solarQuelle: 'empfang' });
     assert.equal((await anzeige()).inhalt.solar, null);
     await sende({ leistungKw: 12 });
-    assert.deepEqual((await anzeige()).inhalt.solar, { zeit: START, beispiel: false, leistungKw: 12 });
+    const s = (await anzeige()).inhalt.solar;
+    assert.deepEqual([s.beispiel, s.leistungKw, s.jahrKwh], [false, 12, null]);
   });
 
   test('Beispieldaten sind als Beispiel markiert', async () => {
@@ -935,6 +939,190 @@ describe('Solar', () => {
     const s = (await anzeige()).inhalt.solar;
     assert.equal(s.beispiel, true);
     assert.equal(typeof s.leistungKw, 'number');
+  });
+});
+
+describe('Solarwerte von Fronius Solar.web', () => {
+  const KENNUNG_WEB = '01234567-89ab-cdef-0123-456789abcdef';
+  const LINK = `https://www.solarweb.com/PublicDisplay?token=${KENNUNG_WEB}`;
+  let mitLink;
+  beforeEach(async () => {
+    mitLink = { ...env, SOLARWEB_LINK: LINK, KALENDER_URL: undefined };
+    await setzeEinstellungen({ solarQuelle: 'solarweb' });
+  });
+
+  // Attrappe für Solar.web: merkt sich Adresse und Sprache jedes Abrufs
+  function solarweb(teile = {}) {
+    const antworten = {
+      GetCompareDataForPublicDisplay: { IsOnline: true, AllOnline: true, P_PV: 18432, P_Grid: null, P_Load: null },
+      GetPvSystemProductionsAndEarningsForPublicDisplay: { data: {
+        Productions: { Total: '251.34', TotalUnit: 'MWh', Month: '742.30', MonthUnit: 'kWh', Year: '24.18', YearUnit: 'MWh', Today: '12.40', TodayUnit: 'kWh' },
+        Earnings: { IsoCurrency: 'CHF', Total: '25,134.00', Month: '74.23', Year: '2,418.00', Today: '1.24' },
+      } },
+      GetWidgetChartForPublicDisplay: { chart: { series: [{ data: [[START - 60 * MIN, 2000], [START - 30 * MIN, 9500], [START - 5 * MIN, 15250]] }] }, hasMeter: false },
+      GetWeatherWidgetDataForPublicDisplay: { data: { Current: { Temperature: { Value: 4.0, Unit: '°C' }, TextSummary: 'wolkig', Image: 'cloud_sun' }, Forecast: [] } },
+      ...teile,
+    };
+    const aufrufe = [];
+    const abruf = async (url, init = {}) => {
+      const u = new URL(url);
+      const name = u.pathname.split('/').pop();
+      if (u.hostname !== 'www.solarweb.com') return new Response('nicht gefunden', { status: 404 });
+      aufrufe.push({ name, sprache: init.headers && init.headers['Accept-Language'], kennung: init.headers && init.headers['User-Agent'], url: String(url) });
+      const w = typeof antworten[name] === 'function' ? antworten[name]() : antworten[name];
+      return w instanceof Response ? w.clone() : new Response(JSON.stringify(w), { status: 200 });
+    };
+    abruf.aufrufe = aufrufe;
+    abruf.anzahl = (name) => aufrufe.filter((x) => x.name.includes(name)).length;
+    return abruf;
+  }
+  const taktSolar = async (abruf, umgebung = mitLink) => taktgeber(umgebung, await wirksam(), jetzt(), { abruf, warte: async () => {} });
+  const status = async (umgebung = mitLink) => (await rufe('/api/status', { kopf: { Cookie: await sitzung() }, umgebung })).inhalt;
+
+  test('Leistung, Produktion, Verlauf und Wetter erscheinen in der Antwort für die Anzeige', async () => {
+    const abruf = solarweb();
+    await taktSolar(abruf);
+    const s = (await anzeige(mitLink)).inhalt.solar;
+    assert.deepEqual([s.leistungKw, s.heuteKwh, s.monatKwh, s.jahrKwh, s.gesamtKwh], [18.432, 12.4, 742.3, 24180, 251340]);
+    assert.deepEqual(s.verlauf, [[START - 60 * MIN, 2], [START - 30 * MIN, 9.5], [START - 5 * MIN, 15.25]]);
+    assert.deepEqual(s.wetter, { grad: 4, art: 'leichtbewoelkt', text: 'wolkig' });
+    assert.equal(s.beispiel, false);
+    assert.equal(s.herkunft, 'Fronius Solar.web');
+    assert.equal(abruf.aufrufe.length, 4);
+    assert.equal(abruf.aufrufe.find((a) => a.name.includes('Productions')).sprache, 'en-US');
+    assert.match(abruf.aufrufe.find((a) => a.name.includes('Weather')).sprache, /^de/);
+  });
+
+  test('der Link und der Ertrag in Franken verlassen den Server nie, die Kennung nennt keine Firma', async () => {
+    const abruf = solarweb();
+    await taktSolar(abruf);
+    const alles = JSON.stringify((await anzeige(mitLink)).inhalt) + JSON.stringify(await status());
+    assert.ok(!alles.includes(KENNUNG_WEB));
+    assert.ok(!/25,134|2,418|74\.23|1\.24|CHF/.test(alles));
+    const { results } = await env.DB.prepare('SELECT wert FROM zustand').all();
+    assert.ok(!JSON.stringify(results).includes(KENNUNG_WEB)); // auch nicht in der Datenbank
+    assert.ok(abruf.aufrufe.every((a) => !/wallimann/i.test(a.kennung)));
+  });
+
+  test('Takt: Leistung alle 3 Minuten, Produktion und Verlauf alle 15, Wetter jede Stunde', async () => {
+    const abruf = solarweb();
+    for (let min = 0; min <= 60; min++) { setzeZeit(START + min * MIN); await taktSolar(abruf); }
+    assert.equal(abruf.anzahl('Compare'), 21);
+    assert.equal(abruf.anzahl('Productions'), 5);
+    assert.equal(abruf.anzahl('Chart'), 5);
+    assert.equal(abruf.anzahl('Weather'), 2);
+  });
+
+  test('ausserhalb der Betriebszeit gibt es keine Abrufe, 10 Minuten vorher beginnen sie', async () => {
+    const abruf = solarweb();
+    const um = async (tag, stunde, minute) => { setzeZeit(Date.UTC(2026, 10, tag, stunde - 1, minute)); await taktSolar(abruf); return abruf.aufrufe.length; };
+    assert.equal(await um(26, 3, 0), 0);
+    assert.equal(await um(26, 6, 49), 0);
+    assert.equal(await um(26, 6, 50), 4);
+    assert.equal(await um(26, 19, 0), 4);  // Betriebsschluss
+    assert.equal(await um(28, 12, 0), 4);  // Samstag
+  });
+
+  test('ist die Quelle nicht Solar.web, wird nichts geholt', async () => {
+    await setzeEinstellungen({ solarQuelle: 'aus' });
+    const abruf = solarweb();
+    await taktSolar(abruf);
+    assert.equal(abruf.aufrufe.length, 0);
+    assert.equal((await anzeige(mitLink)).inhalt.solar, null);
+  });
+
+  test('nachts ist die Anlage offline: keine Leistung, die Produktion bleibt, kein Hinweis auf einen Fehler', async () => {
+    setzeZeit(Date.UTC(2026, 10, 25, 6, 5)); // 07:05, vor Sonnenaufgang
+    await taktSolar(solarweb({ GetCompareDataForPublicDisplay: { IsOnline: false }, GetWidgetChartForPublicDisplay: { chart: {}, hasMeter: false } }));
+    const s = (await anzeige(mitLink)).inhalt.solar;
+    assert.equal(s.leistungKw, null);
+    assert.equal(s.gesamtKwh, 251340);
+    assert.deepEqual(s.verlauf, []);
+    assert.ok(s.sonne.auf > jetzt());
+    assert.ok(!(await status()).hinweise.some((h) => /Solar/.test(h)));
+  });
+
+  test('Produktion von gestern Abend erscheint am Morgen nicht als «Heute»', async () => {
+    setzeZeit(Date.UTC(2026, 10, 25, 17, 55)); // 18:55
+    await taktSolar(solarweb());
+    assert.equal((await anzeige(mitLink)).inhalt.solar.heuteKwh, 12.4);
+    setzeZeit(Date.UTC(2026, 10, 26, 6, 0)); // nächster Morgen, 07:00: nur die Leistung kommt durch
+    await taktSolar(solarweb({ GetPvSystemProductionsAndEarningsForPublicDisplay: new Response('weg', { status: 500 }) }));
+    const s = (await anzeige(mitLink)).inhalt.solar;
+    assert.deepEqual([s.leistungKw, s.heuteKwh, s.jahrKwh], [18.432, null, null]);
+    assert.deepEqual(s.verlauf, []);
+  });
+
+  test('abgelaufener Link: die Statusseite sagt es, nach 10 Minuten entfällt die Solar-Seite, News laufen weiter', async () => {
+    await taktSolar(solarweb());
+    const zu = solarweb(Object.fromEntries(['GetCompareDataForPublicDisplay', 'GetPvSystemProductionsAndEarningsForPublicDisplay', 'GetWidgetChartForPublicDisplay', 'GetWeatherWidgetDataForPublicDisplay']
+      .map((n) => [n, new Response('<html>403</html>', { status: 403 })])));
+    setzeZeit(START + 3 * MIN); await taktSolar(zu);
+    assert.ok((await anzeige(mitLink)).inhalt.solar); // die letzten Werte sind noch frisch genug
+    assert.ok((await status()).hinweise.some((h) => h.includes('ungültig oder abgelaufen')));
+    setzeZeit(START + 11 * MIN); await taktSolar(zu);
+    assert.equal((await anzeige(mitLink)).inhalt.solar, null);
+    // Erholt sich Solar.web, ist alles wieder da und der Hinweis weg
+    setzeZeit(START + 16 * MIN); await taktSolar(solarweb());
+    assert.equal((await anzeige(mitLink)).inhalt.solar.leistungKw, 18.432);
+    assert.ok(!(await status()).hinweise.some((h) => h.startsWith('Solar:')));
+  });
+
+  test('Wartungsseite statt Daten, geänderter Aufbau oder Ausfall: verständlicher Hinweis, kein Absturz, höchstens ein Versuch in 3 Minuten', async () => {
+    const faelle = [
+      [new Response('<html>Wartung</html>', { status: 200 }), /gewartet/],
+      [{ Online: true }, /unbekannten Form/],
+      [new Response('', { status: 502 }), /Fehler 502/],
+      [() => { throw new TypeError(`fetch failed ${LINK}`); }, /Abruf fehlgeschlagen/],
+    ];
+    let zeit = START;
+    for (const [wert, muster] of faelle) {
+      await speicher.setzeZustand(env.DB, { solar: null });
+      const abruf = solarweb({ GetCompareDataForPublicDisplay: wert });
+      setzeZeit(zeit); await taktSolar(abruf);
+      setzeZeit(zeit + 1 * MIN); await taktSolar(abruf);
+      assert.equal(abruf.anzahl('Compare'), 1);
+      const s = await status();
+      assert.ok(s.hinweise.some((h) => h.startsWith('Solar: ') && muster.test(h)), s.hinweise.join(' | '));
+      assert.ok(!JSON.stringify(s).includes(KENNUNG_WEB));
+      assert.equal((await anzeige(mitLink)).inhalt.solar, null);
+      zeit += 30 * MIN;
+    }
+  });
+
+  test('fehlt der Link oder ist er falsch, weist die Statusseite darauf hin und es gibt keinen Abruf', async () => {
+    const abruf = solarweb();
+    await taktSolar(abruf, { ...mitLink, SOLARWEB_LINK: undefined });
+    assert.ok((await status({ ...mitLink, SOLARWEB_LINK: undefined })).hinweise.some((h) => h.includes('noch nicht eingetragen')));
+    const falsch = { ...mitLink, SOLARWEB_LINK: `https://www.solarweb.com/Home/GuestLogOn?pvSystemId=${KENNUNG_WEB}` };
+    await taktSolar(abruf, falsch);
+    const s = await status(falsch);
+    assert.ok(s.hinweise.some((h) => h.includes('kein Präsentations-Link')));
+    assert.ok(!JSON.stringify(s).includes(KENNUNG_WEB));
+    assert.equal(abruf.aufrufe.length, 0);
+  });
+
+  test('die externe Anzeige bekommt keine Solarwerte', async () => {
+    const EXTERN = 'extern-schluessel-nur-fuer-tests-123';
+    await taktSolar(solarweb());
+    const r = await rufe('/api/anzeige', { kopf: { 'X-Anzeige-Schluessel': EXTERN }, umgebung: { ...mitLink, ANZEIGE_SCHLUESSEL_EXTERN: EXTERN } });
+    assert.equal(r.status, 200);
+    assert.equal(r.inhalt.solar, null);
+  });
+
+  test('Werte einer anderen Quelle gelten nach dem Umschalten nicht', async () => {
+    await speicher.setzeZustand(env.DB, { solar: { zeit: START, leistungKw: 5, quelle: 'empfang' } });
+    assert.equal((await anzeige(mitLink)).inhalt.solar, null);
+    await taktSolar(solarweb());
+    assert.equal((await anzeige(mitLink)).inhalt.solar.leistungKw, 18.432);
+    await setzeEinstellungen({ solarQuelle: 'empfang' });
+    assert.equal((await anzeige(mitLink)).inhalt.solar, null);
+  });
+
+  test('die Einstellung «solarweb» wird angenommen, der Standard ist: Solar nach jedem vierten Artikel', () => {
+    assert.equal(pruefeEinstellungen({ solarQuelle: 'solarweb' }).solarQuelle, 'solarweb');
+    assert.equal(pruefeEinstellungen({}).solarNachArtikeln, 4);
+    assert.equal(pruefeEinstellungen({}).solarQuelle, 'aus');
   });
 });
 

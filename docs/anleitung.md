@@ -1,10 +1,10 @@
 # Empfangsbildschirm Wallimann: Anleitung für Alexander
 
-Stand: 25.11.2026
+Stand: 29.12.2026
 
 ## Kurz erklärt
 
-Am Empfang der Wallimann Druck AG hängt ein Fernseher im Querformat. Er zeigt im Vollbild eine Website. Die Website wechselt zwischen vier Ansichten: Begrüssung von Besuch, die neusten Artikel von michelnews.ch, die Agenda von michelnews.ch und Solarstrom der eigenen Anlage. Ohne Besuch laufen zwei Artikel, dann die Agenda mit den nächsten vier Veranstaltungen, dann wieder zwei Artikel und so weiter. Die Website läuft bei Cloudflare (ein Dienst, der Websites betreibt) und ihr Code liegt auf GitHub (eine Plattform für Programmdateien). Den Besuch holt die Website aus einem eigenen Outlook.com-Kalender: Mitarbeitende laden die Adresse `empfang.wallimann@outlook.com` zum Termin ein. Heute läuft die Testversion nur bei dir lokal, mit Beispieldaten. Die Website ist seit dem 25.11.2026 unter `https://empfang.wallimann.workers.dev` veröffentlicht. Ohne geheimen Schlüssel und ohne Passwort gibt sie nichts heraus. Die Begrüssung und die Solar-Ansicht sind in den Einstellungen noch ausgeschaltet. Du betreust das Ganze. Programmieren musst du nichts: Claude führt dich durch alle Schritte.
+Am Empfang der Wallimann Druck AG hängt ein Fernseher im Querformat. Er zeigt im Vollbild eine Website. Die Website wechselt zwischen vier Ansichten: Begrüssung von Besuch, die neusten Artikel von michelnews.ch, die Agenda von michelnews.ch und Solarstrom der eigenen Anlage. Ohne Besuch laufen zwei Artikel, dann die Agenda mit den nächsten vier Veranstaltungen, dann zwei Artikel, dann der Solarstrom und so weiter. Die Website läuft bei Cloudflare (ein Dienst, der Websites betreibt) und ihr Code liegt auf GitHub (eine Plattform für Programmdateien). Den Besuch holt die Website aus einem eigenen Outlook.com-Kalender: Mitarbeitende laden die Adresse `empfang.wallimann@outlook.com` zum Termin ein. Bei dir am Mac läuft eine Testversion mit Beispieldaten. Die Website ist seit dem 25.11.2026 unter `https://empfang.wallimann.workers.dev` veröffentlicht. Ohne geheimen Schlüssel und ohne Passwort gibt sie nichts heraus. Die Begrüssung und die Solar-Ansicht sind in den Einstellungen noch ausgeschaltet. Du betreust das Ganze. Programmieren musst du nichts: Claude führt dich durch alle Schritte.
 
 ## Lokal ansehen am Mac
 
@@ -19,7 +19,7 @@ Voraussetzung: Node.js (ein Programm, das den Code ausführt) ab Version 22 ist 
 
 Am iPhone geht das nicht. Dort zeigt dir Claude Bildschirmfotos.
 
-Eine Vorschau ohne Server gibt es auch: `/anzeige/?demo=alles`. Weitere Möglichkeiten sind `?demo=begruessung`, `?demo=news` und `?demo=solar`. Mit dem Zusatz `&design=1` bis `&design=4` siehst du die vier Designs.
+Eine Vorschau ohne Server gibt es auch: `/anzeige/?demo=alles`. Weitere Möglichkeiten sind `?demo=begruessung`, `?demo=news` und `?demo=solar`. Die Solar-Seite zu anderen Zeiten und bei anderem Wetter zeigen zum Beispiel `?demo=solarmittag`, `?demo=solarabend` und `?demo=solarregen`. Mit dem Zusatz `&design=1` bis `&design=4` siehst du die vier Designs der Begrüssung.
 
 ## Statusseite
 
@@ -63,11 +63,11 @@ Der Fernseher übernimmt Änderungen innert einer Minute.
 | Nur ohne Uhrzeiten: News holen alle | Gilt nur, wenn das Feld mit den Uhrzeiten leer ist. Dann holt die Website im Abstand, mindestens alle 15 Minuten. | 15 Minuten |
 | Agenda-Seite nach je wie vielen Artikeln | Nach so vielen Artikeln erscheint die Agenda. 0 schaltet die Agenda aus. | Nach je 2 Artikeln |
 | Anzahl Veranstaltungen auf der Agenda-Seite | Wie viele der nächsten Veranstaltungen auf der Seite stehen (1 bis 4). | 4 |
-| Sekunden für die Agenda-Seite | Wie lange die Agenda steht (10 bis 40). | 20 Sekunden |
-| Quelle (Solar) | «ausgeschaltet», «Beispieldaten» oder «Werte von einem Zusatzgerät». | Ausgeschaltet |
-| Solar-Ansicht nach jedem wievielten Artikel | Wie oft die Solar-Ansicht dazwischen kommt. | Nach jedem 3. Artikel |
-| Sekunden pro Ansicht | Wie lange ein Artikel oder die Solar-Ansicht steht (10 bis 15). | 12 Sekunden |
-| Design für Begrüssung und Solarstrom | 1 Papier, 2 Rot, 3 Dunkel, 4 Sprechblase. News und Agenda erscheinen immer im Stil von michelnews.ch. | 1 Papier |
+| Sekunden für die Agenda-Seite und die Solar-Seite | Wie lange diese beiden Seiten stehen (10 bis 40). | 20 Sekunden |
+| Quelle (Solar) | «ausgeschaltet», «Fronius Solar.web», «Beispieldaten» oder «Werte von einem Zusatzgerät». Siehe «Solarstrom». | Ausgeschaltet |
+| Solar-Seite nach jedem wievielten Artikel | Wie oft der Solarstrom kommt. Trifft er auf die Agenda, kommt der Solarstrom. Mit den Standardwerten ergibt das: zwei Artikel, Agenda, zwei Artikel, Solarstrom. | Nach jedem 4. Artikel |
+| Sekunden pro Artikel | Wie lange ein Artikel steht (10 bis 15). | 12 Sekunden |
+| Design für die Begrüssung | 1 Papier, 2 Rot, 3 Dunkel, 4 Sprechblase. News und Agenda erscheinen immer im Stil von michelnews.ch, der Solarstrom immer im Stil der Wallimann-Website. | 1 Papier |
 | Ausrichtung des Fernsehers | «quer» oder «hochkant» mit gedrehtem Inhalt. Hängt der Fernseher hochkant, dreht er sein Bild meist nicht selbst. Dann dreht die Seite ihren Inhalt um 90 Grad, im oder gegen den Uhrzeigersinn. Dreht das Gerät sein Bild selbst, stellt sich die Seite von allein auf hochkant um. | quer |
 | Betriebstage und Betriebszeiten | Wann der Bildschirm etwas zeigt. Sonst bleibt er schwarz. | Montag bis Freitag, 07:00 bis 19:00 |
 | Empfänger und Absender der Warn-E-Mails | Adressen für Warnungen per E-Mail. | Noch nicht eingerichtet, siehe «Was noch nicht getestet ist» |
@@ -100,13 +100,42 @@ Was du beim Test genau beobachten sollst:
 
 Nicht angezeigt werden: abgesagte Termine, als «privat» markierte Termine, ganztägige Termine und Termine ohne Firmenname im Betreff. Alle anderen Termine im Kalender des Empfangskontos erscheinen, egal wer eingeladen hat. Soll ein Termin nicht erscheinen (zum Beispiel ein vertraulicher Besuch), lade `empfang.wallimann@outlook.com` am sichersten gar nicht ein. Ein als «privat» markierter Termin erscheint ebenfalls nicht.
 
+## Solarstrom
+
+Die Solar-Seite zeigt gross, wie viel Strom die Anlage gerade liefert. Dazu kommen der Verlauf des Tages, das Wetter und der Ertrag von heute, vom Monat, vom Jahr und seit Inbetriebnahme. Die Sonne in der Zeichnung wandert mit der Tageszeit, und die Wolken passen zum Wetter. Vor Sonnenaufgang und nach Sonnenuntergang steht «Die Sonne macht Pause.»
+
+Die Werte stammen vom Präsentations-Link («PublicDisplay») von Fronius Solar.web. Die Seite von Fronius lässt sich nicht einbetten, das verbietet Fronius technisch. Darum liest unser Server die Werte und zeichnet sie im Wallimann-Stil. Den Ertrag in Franken zeigt die Seite bewusst nicht.
+
+| Was | Wie oft der Server es holt |
+|---|---|
+| Aktuelle Leistung | alle 3 Minuten |
+| Ertrag und Verlauf | alle 15 Minuten |
+| Wetter | jede Stunde |
+
+Geholt wird nur während der Betriebszeiten, ab 10 Minuten vorher.
+
+So schaltest du die Seite ein:
+
+1. Melde dich im Cloudflare-Konto an und öffne den Worker «empfang». Gehe zu «Settings», dann «Variables and Secrets».
+2. Füge ein «Secret» mit dem Namen `SOLARWEB_LINK` hinzu. Der Wert ist der ganze Präsentations-Link. Er beginnt mit `https://www.solarweb.com/PublicDisplay?token=`. Speichere («Deploy»).
+3. Wähle auf der Statusseite unter «Solarstrom» die Quelle «Fronius Solar.web» und speichere.
+4. Nach etwa einer Minute steht auf der Statusseite in der Zeile «Solar» die aktuelle Leistung.
+
+Der Link ist geheim: Wer ihn kennt, sieht die Werte der Anlage samt Ertrag in Franken.
+
+Gut zu wissen:
+
+- Der Zugang gehört zu Solar.web Premium. Laut der E-Mail zum Link ist er ein Jahr gratis. Läuft er ab, meldet das die Statusseite, und der Bildschirm lässt die Solar-Seite weg.
+- Fronius hat für den 31.12.2026 bis 05.01.2027 Einschränkungen wegen Wartung angekündigt. Fallen die Werte aus, laufen News und Agenda weiter, und die Solar-Seite kommt danach von selbst zurück.
+- Es ist keine offizielle Schnittstelle. Baut Fronius die Seite um, kann die Solar-Seite ausfallen, bis Claude sie anpasst. Falsche oder alte Zahlen erscheinen nicht: Nach 10 Minuten ohne neue Leistung entfällt die Seite.
+
 ## Zweite Anzeige an einem anderen Ort (ohne Begrüssung)
 
 Es gibt zwei Schlüssel für zwei Bildschirme:
 
 | Bildschirm | Geheimnis bei Cloudflare | Was er zeigt |
 |---|---|---|
-| Fernseher am Empfang | `ANZEIGE_SCHLUESSEL` | Begrüssung von Besuch, News, Agenda, später Solarstrom |
+| Fernseher am Empfang | `ANZEIGE_SCHLUESSEL` | Begrüssung von Besuch, News, Agenda, Solarstrom |
 | Bildschirm an einem anderen Ort | `ANZEIGE_SCHLUESSEL_EXTERN` | Nur News und Agenda. Nie Besuche, nie Solarwerte |
 
 Der Server entscheidet anhand des Schlüssels, was er herausgibt. Der externe Bildschirm bekommt die Namen der Besuche gar nie geschickt, auch nicht versteckt.
@@ -134,7 +163,7 @@ Es gibt drei Geheimnisse, die du wechseln kannst: den geheimen Teil der Adresse 
 7. Trage die neue Adresse am Fernseher ein (mit der Fernbedienung, als Lesezeichen oder als Startseite). Ist ein Zusatzgerät am Fernseher, trägst du sie dort ein. Die IT hilft dabei.
 8. Prüfe, ob der Fernseher wieder Inhalte zeigt.
 
-Der geheime Kalender-Link (`KALENDER_URL`) steht an derselben Stelle in Cloudflare. Du trägst ihn selbst ein und gibst ihn nie im Chat weiter.
+Der geheime Kalender-Link (`KALENDER_URL`) und der Präsentations-Link von Fronius Solar.web (`SOLARWEB_LINK`) stehen an derselben Stelle in Cloudflare. Den Kalender-Link trägst du selbst ein und gibst ihn nie im Chat weiter.
 
 ## Eine Änderung veröffentlichen
 
@@ -162,6 +191,7 @@ Einstellungen auf der Statusseite brauchen das nicht. Sie gelten innert einer Mi
 | Kalender in Outlook.com als ICS-Link veröffentlichen (Berechtigung «Alle Details anzeigen») und als `KALENDER_URL` bei Cloudflare eintragen | erledigt am 25.11.2026 |
 | Mit echten Einladungen testen, siehe «Besuch testen» | zum Teil erledigt, siehe dort |
 | Begrüssung auf der Statusseite einschalten | offen für den Betrieb. Für den Test vom 25.11.2026 war sie eingeschaltet. Danach wieder ausschalten, bis die Begrüssung am Fernseher am Empfang geprüft ist |
+| Solar-Seite: Präsentations-Link von Fronius Solar.web als `SOLARWEB_LINK` eintragen und die Quelle auf der Statusseite wählen | offen. Gebaut am 29.12.2026, wartet auf deine Freigabe der Vorschau |
 | GitHub mit Cloudflare verbinden, damit Änderungen automatisch veröffentlicht werden | offen, am grossen Bildschirm |
 
 ## Was tun bei Störungen
@@ -173,7 +203,7 @@ Einstellungen auf der Statusseite brauchen das nicht. Sie gelten innert einer Mi
 | Keine Begrüssung | Begrüssung ausgeschaltet. Oder Termin nicht im Kalender oder nicht erlaubt (privat, ganztägig, abgesagt, kein Firmenname im Betreff). Oder der letzte Kalenderabruf ist älter als 15 Minuten. Oder der Kalender-Link wurde zurückgesetzt. | Auf der Statusseite «Kalender jetzt abrufen» drücken und die Besuche und die Gründe für nicht angezeigte Termine ansehen. Einstellung «Begrüssung» prüfen. Ist der Link ungültig, meldet das die Statusseite: neuen Link veröffentlichen und eintragen. |
 | Keine Agenda | Die Agenda ist ausgeschaltet (Einstellung 0). Oder auf michelnews.ch steht im Moment keine kommende Veranstaltung. Oder die Startseite von michelnews.ch wurde umgebaut und die Website findet die Agenda nicht mehr. | Auf der Statusseite die Zeile «Agenda zuletzt geladen» und die Hinweise ansehen. Steht dort eine Meldung zur Agenda, Claude melden. Die News laufen in jedem Fall weiter. |
 | Alte News | michelnews.ch war nicht erreichbar, dann laufen die zuletzt gespeicherten Artikel weiter. Oder der Fernseher hat kein Internet. | Auf der Statusseite ansehen, wann News zuletzt geladen wurden. Internet am Empfang prüfen. Meist erledigt sich das von selbst. |
-| Keine Solar-Ansicht | Die Quelle ist ausgeschaltet, oder die Solarwerte sind älter als 10 Minuten. | Einstellung «Quelle» bei Solar prüfen. Echte Solardaten gibt es erst, wenn der Zugang geklärt ist. |
+| Keine Solar-Seite | Die Quelle ist ausgeschaltet. Oder die Solarwerte sind älter als 10 Minuten, zum Beispiel weil Fronius Solar.web gewartet wird. Oder der Präsentations-Link ist abgelaufen. | Auf der Statusseite die Zeile «Solar» und die Hinweise ansehen. Einstellung «Quelle» bei Solar prüfen. Ist der Link abgelaufen, bei Fronius Solar.web einen neuen erstellen und als `SOLARWEB_LINK` eintragen. |
 | Statusseite gesperrt | 5 falsche Passwörter innert 15 Minuten. | 15 Minuten warten, dann mit dem richtigen Passwort anmelden. |
 | Fernseher zeigt etwas anderes | Der Fernseher hat eine andere Eingangsquelle oder eine andere Startseite gewählt. Oder eine Einstellung am Fernseher (Bildschirmschoner, Abschalten bei Inaktivität) greift ein. | Zuerst die Adresse am Fernseher prüfen und neu eintragen. Dann Energiespar- und Abschaltfunktionen prüfen. Im Zweifel die IT fragen. |
 
@@ -186,6 +216,6 @@ Der Bildschirm zeigt nie eine Fehlermeldung. Fällt das Internet am Empfang aus,
 - Der Browser des Fernsehers am Empfang und die Begrüssung auf diesem Fernseher. Marke und Modell sind noch nicht bekannt.
 - Die Rechenzeit bei Cloudflare über längere Zeit. Die Gratis-Stufe erlaubt 10 Millisekunden pro Aufruf. Reicht es nicht, kostet die nächste Stufe USD 5 pro Monat.
 - Der E-Mail-Versand für Warnungen. Dafür braucht es eine eigene Domain im Cloudflare-Konto, die es noch nicht gibt. Ob eine neue Domain (grob CHF 10 bis 20 pro Jahr) angeschafft wird, ist offen.
-- Echte Solardaten. Der Zugang ist noch nicht geklärt.
+- Die Solar-Seite auf dem Fernseher am Empfang, und die Werte von Fronius über mehrere Tage.
 
 Ein Hinweis zu den Konten: Cloudflare und GitHub laufen auf dich als Privatperson, nicht auf die Firma, und auch das Outlook.com-Konto ist kein Firmenkonto. Das muss die GL bestätigen. Melde dich zudem mindestens einmal pro Jahr im Outlook.com-Konto an, sonst kann Microsoft es schliessen.

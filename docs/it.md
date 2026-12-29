@@ -1,6 +1,6 @@
 # Empfangsbildschirm Wallimann: Anleitung für die IT
 
-Stand: 25.11.2026
+Stand: 29.12.2026
 
 ## Worum es geht
 
@@ -28,7 +28,7 @@ Die Anzeige ist in einfachem HTML, CSS und altem JavaScript geschrieben, damit s
 Zuerst wird der Browser des Smart-TV ausprobiert. Reicht er nicht, kommt ein Zusatzgerät dazu.
 
 - Empfehlung: ein Raspberry Pi 5 (ein kleiner Computer) mit dem Browser Chromium im Kioskmodus. Kioskmodus heisst: Der Browser startet nach dem Einschalten von selbst und zeigt die Adresse im Vollbild.
-- Es kann zusätzlich die Solarwerte aus dem Firmennetz holen und an die Website schicken.
+- Es könnte auch die Solarwerte aus dem Firmennetz holen und an die Website schicken. Das braucht es nur, falls der Weg über Fronius Solar.web wegfällt.
 - Ein Mini-PC ist ebenfalls denkbar.
 - Der Preis hängt vom Gerät ab und ist nicht abgeklärt.
 - Die Einrichtung des Zusatzgeräts ist noch nicht beschrieben. Sie wird erst festgelegt, wenn klar ist, ob es gebraucht wird.
@@ -40,9 +40,9 @@ Das Gerät am Fernseher braucht nur ausgehende Verbindungen ins Internet über H
 | Was | Wofür |
 |---|---|
 | Ausgehend per HTTPS zur Website bei Cloudflare | Anzeige und Daten. Die Adresse lautet `https://empfang.wallimann.workers.dev`. |
-| Nur mit Zusatzgerät für Solar: Verbindung zum Wechselrichter im Firmennetz | Abfrage der Solarwerte. Dafür brauchen wir die IP-Adresse des Wechselrichters. Am besten ist sie fest vergeben, siehe Abschnitt zu Solar. |
+| Nur falls die Solarwerte einmal von einem Zusatzgerät kommen: Verbindung zum Wechselrichter im Firmennetz | Abfrage der Solarwerte. Dafür brauchen wir die IP-Adresse des Wechselrichters. Heute ist das nicht nötig, siehe Abschnitt zu Solar. |
 
-Hinweis: Welche Domains genau freigegeben werden müssen, ist noch offen, bis die Adresse bei Cloudflare bekannt ist. Die Seite holt die News und den Kalender nicht vom Fernseher, sondern von der Website bei Cloudflare.
+Hinweis: Welche Domains genau freigegeben werden müssen, ist noch offen, bis die Adresse bei Cloudflare bekannt ist. News, Kalender und Solarwerte holt nicht der Fernseher, sondern die Website bei Cloudflare.
 
 ## Konto empfang.wallimann@outlook.com absichern
 
@@ -70,27 +70,23 @@ Ein Umstieg auf Microsoft 365 der Firma ist möglich. Vorteil: Die Besuchsdaten 
 
 Ob und wann ihr das wollt, ist offen.
 
-## Solar: was wir vom Installateur brauchen
+## Solar: woher die Werte kommen
 
-Die Anlage ist von Fronius. Das Modell des Wechselrichters ist unbekannt (Symo oder GEN24). Bitte fragt beim Installateur nach:
+Die Anlage ist von Fronius und in Fronius Solar.web registriert. Seit dem 29.12.2026 gibt es dafür einen Präsentations-Link («PublicDisplay») aus Solar.web Premium. Der Server der Website liest damit Leistung, Ertrag, Verlauf und Wetter und zeichnet daraus eine eigene Seite. Einbetten lässt sich die Seite von Fronius nicht, das verbietet Fronius technisch.
 
-1. Modell des Wechselrichters.
-2. Seine IP-Adresse im Firmennetz.
-3. Ob die «Solar API» eingeschaltet ist und wer sie einschalten darf. Bei einem GEN24 muss diese lokale Schnittstelle zuerst im Wechselrichter eingeschaltet werden (Menü «Kommunikation»). Ein GEN24 liefert den Tagesertrag nicht direkt, er wird aus dem Gesamtzähler gerechnet.
-4. Ob die Anlage in Solar.web registriert ist und unter welchem Konto.
-5. Ob Solar.web Premium vorhanden ist.
-6. Was die Solar.web Query API kostet. Laut Fronius gibt es sie nur für Firmenkunden mit Vertrag. Ein offizieller Preis ist nicht gefunden. Eine Drittquelle nennt EUR 52 pro Monat, das ist ungeprüft.
-
-Die Wege zu echten Daten:
+Von euch braucht es dafür nichts: kein Gerät, keine Freigabe im Firmennetz, keinen Zugriff auf den Wechselrichter. Der Link steht als `SOLARWEB_LINK` in den geschützten Einstellungen von Cloudflare.
 
 | Weg | Stand |
 |---|---|
-| Fronius Solar.web, Schnittstelle (Query API) | Nur mit Vertrag, Preis offen. |
-| Fronius Solar.web, öffentliche Freigabe der Anlage | Kein offizieller Datenzugang. Nicht empfohlen. |
-| Fronius «Public Display Mode» | Laut einer Quelle nur mit Solar.web Premium, im Fronius-Design statt in unserem. |
-| Zusatzgerät im Firmennetz, das den Wechselrichter abfragt | Die Website ist vorbereitet (`/api/solar`, nur mit `SOLAR_SCHLUESSEL`). |
+| Präsentations-Link von Fronius Solar.web | Gewählt. Laut der E-Mail zum Link ein Jahr gratis, danach offen. Keine offizielle Schnittstelle: Baut Fronius die Seite um, muss die Website angepasst werden. |
+| Fronius Solar.web, Schnittstelle (Query API) | Nicht nötig. Laut Fronius nur mit Vertrag, Preis offen. |
+| Zusatzgerät im Firmennetz, das den Wechselrichter abfragt | Ausweichweg. Die Website ist vorbereitet (`/api/solar`, nur mit `SOLAR_SCHLUESSEL`). |
 
-Bis der Zugang geklärt ist, bleibt die Solar-Ansicht ausgeschaltet.
+Nur für den Ausweichweg bräuchten wir vom Installateur:
+
+1. Modell des Wechselrichters (Symo oder GEN24).
+2. Seine IP-Adresse im Firmennetz, am besten fest vergeben.
+3. Ob die «Solar API» eingeschaltet ist und wer sie einschalten darf. Bei einem GEN24 muss diese lokale Schnittstelle zuerst im Wechselrichter eingeschaltet werden (Menü «Kommunikation»). Ein GEN24 liefert den Tagesertrag nicht direkt, er wird aus dem Gesamtzähler gerechnet.
 
 ## Offene Fragen an die IT
 

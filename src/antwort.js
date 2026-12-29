@@ -2,8 +2,11 @@
 // Reine Rechenfunktionen ohne Datenbank, damit sie sich gut testen lassen.
 
 import { zuerichTeile } from './lib/zeit.js';
+import { sonnenzeiten } from './lib/sonne.js';
 
 export const SOLAR_MAX_ALTER_MS = 10 * 60 * 1000;
+const SOLAR_PRODUKTION_MAX_ALTER_MS = 2 * 60 * 60 * 1000; // Fronius selbst führt diese Zahlen nur etwa stündlich nach
+const WETTER_MAX_ALTER_MS = 3 * 60 * 60 * 1000;
 export const KALENDER_MAX_ALTER_MS = 15 * 60 * 1000;
 
 // Versatz der Zürcher Zeit zu UTC in Minuten (Winter 60, Sommer 120)
@@ -57,18 +60,58 @@ export function begruessungenFuerAnzeige(besuche, jetzt, e) {
   return aus;
 }
 
+const zahlOderNull = (w) => (typeof w === 'number' && Number.isFinite(w) ? w : null);
+
+// Werte von Fronius Solar.web: jeder Teil (Leistung, Produktion, Verlauf, Wetter) hat sein eigenes Alter.
+function solarwebWerte(s, jetzt) {
+  const frisch = (teil, maxAlterMs) => (teil && typeof teil.zeit === 'number' && jetzt - teil.zeit <= maxAlterMs ? teil : null);
+  const gleicherTag = (teil) => teil && tagKennung(teil.zeit) === tagKennung(jetzt);
+  const p = frisch(s.produktion, SOLAR_PRODUKTION_MAX_ALTER_MS);
+  const v = frisch(s.verlauf, SOLAR_PRODUKTION_MAX_ALTER_MS);
+  const w = frisch(s.wetter, WETTER_MAX_ALTER_MS);
+  return {
+    leistungKw: s.jetzt.online ? zahlOderNull(s.jetzt.leistungKw) : null,
+    // Produktion von gestern Abend hiesse am Morgen fälschlich «Heute»: nur Zahlen vom selben Tag
+    ...(gleicherTag(p) ? { heuteKwh: p.heuteKwh, monatKwh: p.monatKwh, jahrKwh: p.jahrKwh, gesamtKwh: p.gesamtKwh } : {}),
+    verlauf: gleicherTag(v) && Array.isArray(v.punkte) ? v.punkte : [],
+    wetter: w ? { grad: zahlOderNull(w.grad), art: w.art ?? null, text: w.text ?? null } : null,
+    herkunft: 'Fronius Solar.web',
+  };
+}
+
+function tagKennung(ms) {
+  const t = zuerichTeile(new Date(ms));
+  return `${t.jahr}-${t.monat}-${t.tag}`;
+}
+
+// Die Solarwerte für die Anzeige. Jede Quelle liefert dieselbe Form. Fehlt ein Wert, ist er null,
+// und die Anzeige lässt ihn weg. Gibt es weder eine Leistung noch eine Produktion, entfällt die Seite.
 export function solarFuerAnzeige(solar, jetzt, e) {
   if (e.solarQuelle === 'aus' || !solar || typeof solar.zeit !== 'number') return null;
   if (jetzt - solar.zeit > SOLAR_MAX_ALTER_MS) return null; // lieber keine als alte Zahlen
   // Die Werte müssen zur gewählten Quelle passen: Beispielwerte erscheinen nie als echte Werte
-  const sindBeispiel = solar.beispiel === true;
-  if (sindBeispiel !== (e.solarQuelle === 'beispiel')) return null;
-  const aus = { zeit: solar.zeit, beispiel: sindBeispiel };
-  for (const feld of ['leistungKw', 'tagesertragKwh', 'gesamtMwh', 'eigenverbrauchProzent', 'co2Tonnen']) {
-    if (typeof solar[feld] === 'number' && Number.isFinite(solar[feld])) aus[feld] = solar[feld];
-  }
-  if (typeof aus.leistungKw !== 'number') return null;
-  return aus;
+  const quelle = solar.quelle || (solar.beispiel === true ? 'beispiel' : 'empfang');
+  if (quelle !== e.solarQuelle) return null;
+  const werte = quelle === 'solarweb' ? solarwebWerte(solar, jetzt) : {
+    leistungKw: solar.leistungKw,
+    heuteKwh: solar.tagesertragKwh,
+    monatKwh: solar.monatKwh,
+    jahrKwh: solar.jahrKwh,
+    gesamtKwh: typeof solar.gesamtMwh === 'number' ? solar.gesamtMwh * 1000 : null,
+    verlauf: solar.verlauf || [],
+    wetter: solar.wetter || null,
+    herkunft: 'eigene Solaranlage',
+  };
+  const aus = { zeit: solar.zeit, beispiel: quelle === 'beispiel' };
+  for (const feld of ['leistungKw', 'heuteKwh', 'monatKwh', 'jahrKwh', 'gesamtKwh']) aus[feld] = zahlOderNull(werte[feld]);
+  if (aus.leistungKw === null && aus.monatKwh === null && aus.jahrKwh === null && aus.gesamtKwh === null) return null;
+  return {
+    ...aus,
+    verlauf: werte.verlauf,
+    wetter: werte.wetter,
+    herkunft: werte.herkunft,
+    sonne: sonnenzeiten(zuerichTeile(new Date(jetzt))),
+  };
 }
 
 export function newsFuerAnzeige(zeilen) {

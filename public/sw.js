@@ -1,10 +1,10 @@
 /*
   Offline-Speicher der Anzeige (Service Worker).
-  Er legt die Anzeige samt Schriften, Logo und News-Bildern im Browser ab.
+  Er legt die Anzeige samt Schriften, Logo, Zeichnung des Hauses und News-Bildern im Browser ab.
   So startet die Anzeige auch ohne Internet, zum Beispiel nach einem Neuladen.
   Daten von Besuchen werden hier nie gespeichert: Alles unter /api/ geht immer direkt ins Netz.
 */
-var SPEICHER = 'empfang-v2';
+var SPEICHER = 'empfang-v3';
 var BILDER = 'empfang-bilder-v1';
 var GRUNDDATEIEN = [
   '/anzeige/',
@@ -12,6 +12,7 @@ var GRUNDDATEIEN = [
   '/anzeige/anzeige.js',
   '/anzeige/demo.js',
   '/bild/logo-wallimann.png',
+  '/bild/haus-solar.png',
   '/bild/michelnews-m.png',
   '/schrift/besley-400.woff',
   '/schrift/besley-600.woff',

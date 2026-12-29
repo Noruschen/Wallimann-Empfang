@@ -5,6 +5,9 @@
 import { leseKalender } from './lib/kalender.js';
 import { holeNews, leseArtikelBild, leseAgenda } from './lib/news.js';
 import { zuerichTeile, zuerichZuUtc, inBetriebszeit } from './lib/zeit.js';
+import {
+  leseSolarwebLink, solarwebAdressen, leseJetzt, leseProduktion, leseVerlauf, leseWetter,
+} from './lib/solarweb.js';
 import { fuerZeitlogik } from './einstellungen.js';
 import { beispielKalender, beispielSolar } from './beispiel.js';
 import { sha256 } from './schutz.js';
@@ -12,6 +15,7 @@ import { sendeMail } from './mail.js';
 import * as speicher from './speicher.js';
 
 const KENNUNG = 'Empfangsbildschirm Wallimann (liest Kalender und michelnews.ch)';
+const KENNUNG_SOLAR = 'Empfangsbildschirm';
 const MAX_KALENDER_BYTES = 3 * 1024 * 1024;
 const MAX_BILD_BYTES = 6 * 1024 * 1024;
 const BILD_AUFBEWAHREN_SEK = 40 * 24 * 60 * 60;
@@ -63,15 +67,15 @@ export function newsPlan(news, e, jetzt) {
   return { faellig: darfWieder, naechster: darfWieder ? jetzt : versuch + NEWS_WIEDERHOLEN_MS };
 }
 
-async function hole(abruf, url, zeitMs = 10000) {
+async function hole(abruf, url, zeitMs = 10000, kopf = {}) {
   return abruf(url, {
-    headers: { 'User-Agent': KENNUNG, Accept: '*/*' },
+    headers: { 'User-Agent': KENNUNG, Accept: '*/*', ...kopf },
     redirect: 'follow',
     signal: AbortSignal.timeout(zeitMs),
   });
 }
 
-// Fehlertext für die Statusseite. Adressen werden nie übernommen, weil der Kalender-Link geheim ist.
+// Fehlertext für die Statusseite. Adressen werden nie übernommen, weil die Links zum Kalender und zu Solar.web geheim sind.
 function kurzerFehler(fehler) {
   const name = fehler && fehler.name;
   if (name === 'TimeoutError' || name === 'AbortError') return 'Zeitüberschreitung beim Abruf.';
@@ -237,12 +241,65 @@ export async function bildSchritt(env, db, abruf = fetch) {
 
 // ---------- Solar ----------
 
-export async function solarAktualisieren(env, db, e, jetzt) {
+// Wie alt darf ein Teil der Solarwerte sein, bis er neu geholt wird (Minuten)? Die Seite von Fronius
+// selbst fragt die Leistung alle 15 Sekunden ab, die Produktion jede Stunde und den Verlauf alle 15 Minuten.
+const SOLARWEB_TAKT_MIN = { jetzt: 3, produktion: 15, verlauf: 15, wetter: 60 };
+const SOLARWEB_WIEDERHOLEN_MIN = 3;            // nach einem gescheiterten Abruf frühestens so spät nochmals
+const SOLARWEB_VORLAUF_MS = 10 * 60 * 1000;    // schon kurz vor der Betriebszeit holen, damit beim Start Werte da sind
+
+export async function solarAktualisieren(env, db, e, zustand, jetzt, abruf = fetch) {
   // 'empfang': Die Werte schickt ein Zusatzgerät im Firmennetz an /api/solar, hier ist nichts zu tun.
-  // Eine weitere Quelle (zum Beispiel Fronius Solar.web) kann später hier dazukommen.
   if (e.solarQuelle === 'beispiel') {
-    await speicher.setzeZustand(db, { solar: { ...beispielSolar(jetzt), beispiel: true } });
+    await speicher.setzeZustand(db, { solar: { ...beispielSolar(jetzt), quelle: 'beispiel', beispiel: true } });
+  } else if (e.solarQuelle === 'solarweb') {
+    await solarwebAbrufen(env, db, e, zustand, jetzt, abruf);
   }
+}
+
+// Holt die fälligen Teile von Fronius Solar.web, alle gleichzeitig. Scheitert ein Teil, bleiben seine
+// alten Werte stehen, bis sie zu alt sind. Ausserhalb der Betriebszeit gibt es keine Abrufe.
+async function solarwebAbrufen(env, db, e, zustand, jetzt, abruf) {
+  const teil = leseSolarwebLink(env.SOLARWEB_LINK);
+  if (!teil) return; // die Statusseite weist darauf hin
+  const z = fuerZeitlogik(e);
+  if (!inBetriebszeit(new Date(jetzt), z) && !inBetriebszeit(new Date(jetzt + SOLARWEB_VORLAUF_MS), z)) return;
+
+  const alt = zustand.solar && zustand.solar.quelle === 'solarweb' ? zustand.solar : {};
+  const neu = { ...alt, quelle: 'solarweb', versuch: { ...(alt.versuch || {}) } };
+  const heute = tagesBeginn(jetzt);
+  const lesen = {
+    jetzt: leseJetzt,
+    produktion: leseProduktion,
+    verlauf: (json) => ({ punkte: leseVerlauf(json, heute, jetzt) }),
+    wetter: leseWetter,
+  };
+  const adressen = solarwebAdressen(teil);
+  const dran = Object.keys(lesen).filter((name) => faellig(alt[name] && alt[name].zeit, SOLARWEB_TAKT_MIN[name], jetzt)
+    && faellig(alt.versuch && alt.versuch[name], SOLARWEB_WIEDERHOLEN_MIN, jetzt));
+  if (!dran.length) return;
+
+  const fehler = [];
+  await Promise.all(dran.map(async (name) => {
+    neu.versuch[name] = jetzt;
+    try {
+      const { url, sprache } = adressen[name];
+      const antwort = await hole(abruf, url, 8000, { 'User-Agent': KENNUNG_SOLAR, Accept: 'application/json', 'Accept-Language': sprache });
+      if (antwort.status === 401 || antwort.status === 403 || antwort.status === 404) {
+        throw oeffentlicherFehler('Der Präsentations-Link zu Fronius Solar.web ist ungültig oder abgelaufen.');
+      }
+      if (!antwort.ok) throw oeffentlicherFehler(`Fronius Solar.web antwortet mit Fehler ${antwort.status}.`);
+      let json;
+      try { json = JSON.parse(await antwort.text()); } catch {
+        throw oeffentlicherFehler('Fronius Solar.web liefert keine Daten. Vielleicht wird die Seite gerade gewartet.');
+      }
+      neu[name] = { ...lesen[name](json), zeit: jetzt };
+    } catch (f) {
+      fehler.push(kurzerFehler(f));
+    }
+  }));
+  neu.fehler = fehler.length ? fehler[0] : null;
+  if (neu.jetzt) neu.zeit = neu.jetzt.zeit;
+  await speicher.setzeZustand(db, { solar: neu });
 }
 
 // Prüft Werte, die ein Zusatzgerät schickt. Gibt die bereinigten Werte oder null zurück.
@@ -331,6 +388,9 @@ export async function taktgeber(env, e, jetzt, { abruf = fetch, warte } = {}) {
     await sicher(() => kalenderAbrufen(env, db, e, zustand, jetzt, abruf));
   }
 
+  // Vor den News: Diese warten den Abstand zwischen zwei Abrufen ab, Solar.web ist ein anderer Server.
+  await sicher(() => solarAktualisieren(env, db, e, zustand, jetzt, abruf));
+
   if (!beispiel) {
     await sicher(async () => {
       // Abstand zur Quelle einhalten, auch über zwei Takte hinweg: «quelle.zuletzt» ist der
@@ -358,7 +418,7 @@ export async function taktgeber(env, e, jetzt, { abruf = fetch, warte } = {}) {
       } else {
         // Zwischen den Abrufen der Liste: Bilder nachladen, höchstens zwei Abrufe pro Minute.
         // Der zweite entfällt, wenn der Takt seit seinem Beginn schon 20 Sekunden läuft. Mit den
-        // Zeitgrenzen (Kalender 10, Warten 11, Bild 12 Sekunden) bleibt ein Takt so unter einer Minute.
+        // Zeitgrenzen (Kalender 10, Solar 8, Warten 11, Bild 12 Sekunden) bleibt ein Takt so unter einer Minute.
         for (let i = 0; i < 2; i++) {
           if (i > 0 && Date.now() - taktBeginn > 20000) break;
           await warteAbstand();
@@ -369,8 +429,6 @@ export async function taktgeber(env, e, jetzt, { abruf = fetch, warte } = {}) {
       }
     });
   }
-
-  await sicher(() => solarAktualisieren(env, db, e, jetzt));
 
   const minute = Math.floor(jetzt / 60000);
   if (minute % 60 === 7) await sicher(() => aufraeumen(db, jetzt));

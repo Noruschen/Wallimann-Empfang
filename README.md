@@ -1,8 +1,8 @@
 # Empfangsbildschirm Wallimann
 
-Eine kleine Website für den Fernseher am Empfang der Wallimann Druck AG. Sie läuft im Vollbild und wechselt zwischen vier Ansichten: Begrüssung von Besuch, die neusten Artikel von michelnews.ch, die Agenda von michelnews.ch und der Solarstrom der eigenen Anlage. Ohne Besuch laufen zwei Artikel, dann die Agenda mit den nächsten vier Veranstaltungen, dann wieder zwei Artikel.
+Eine kleine Website für den Fernseher am Empfang der Wallimann Druck AG. Sie läuft im Vollbild und wechselt zwischen vier Ansichten: Begrüssung von Besuch, die neusten Artikel von michelnews.ch, die Agenda von michelnews.ch und der Solarstrom der eigenen Anlage. Ohne Besuch laufen zwei Artikel, dann die Agenda mit den nächsten vier Veranstaltungen, dann zwei Artikel, dann der Solarstrom.
 
-**Stand 25.11.2026:** Die Website ist unter `https://empfang.wallimann.workers.dev` veröffentlicht. Ohne geheimen Schlüssel und ohne Passwort gibt sie nichts heraus. Frei zugänglich sind nur die Testseite für den Fernseher (`/test/`) und eine Vorschau mit Beispieldaten (`/vorschau`). Die Begrüssung und die Solar-Ansicht sind ausgeschaltet, bis ihre Zugänge getestet sind.
+**Stand 29.12.2026:** Die Website ist unter `https://empfang.wallimann.workers.dev` veröffentlicht. Ohne geheimen Schlüssel und ohne Passwort gibt sie nichts heraus. Frei zugänglich sind nur die Testseite für den Fernseher (`/test/`) und eine Vorschau mit Beispieldaten (`/vorschau`). Die Begrüssung ist ausgeschaltet, bis sie am Fernseher am Empfang geprüft ist. Die Solar-Seite ist gebaut und wartet auf die Freigabe der Vorschau.
 
 Dieses Projekt ist öffentlich einsehbar. Es enthält darum keine Geheimnisse und keine echten Kundennamen. Alle Besuche in Beispielen und Tests sind erfunden (Firmen und Personen). Die Artikel und Veranstaltungen in den Beispielen stammen von der öffentlichen Seite michelnews.ch.
 
@@ -21,7 +21,8 @@ Danach im Browser:
 - Statusseite: `http://localhost:8787/status/` (Passwort lokal: `beispiel`)
 - Testseite für den Fernseher: `http://localhost:8787/test/`
 - Vorschau mit News und Agenda im Wechsel: `http://localhost:8787/anzeige/?demo=news`, nur die Agenda: `?demo=agenda`
-- Vorschau der vier Designs für Begrüssung und Solarstrom: `http://localhost:8787/anzeige/?demo=begruessung&design=1` (bis `design=4`)
+- Vorschau mit News, Agenda und Solarstrom im Wechsel: `?demo=alles`, nur die Solar-Seite: `?demo=solar`. Andere Tageszeiten und anderes Wetter: `solarmorgen`, `solarmittag`, `solarnachmittag`, `solarabend`, `solarregen`, `solarschnee`, `solargewitter`, `solarnebel`, `solarohnewert`
+- Vorschau der vier Designs für die Begrüssung: `http://localhost:8787/anzeige/?demo=begruessung&design=1` (bis `design=4`)
 - Hochkant: Fenster hochkant ziehen oder `&drehung=90` anhängen
 
 In der Testversion wechseln Begrüssung und News alle 10 Minuten ab, damit man beides sieht.
@@ -32,9 +33,9 @@ In der Testversion wechseln Begrüssung und News alle 10 Minuten ab, damit man b
 npm test
 ```
 
-184 Tests prüfen Zeitlogik, Kalender, News, Solar, Schutz und Ausfälle. Sie brauchen kein Internet.
+Die Tests prüfen Zeitlogik, Kalender, News, Solar, Schutz und Ausfälle. Sie brauchen kein Internet.
 
-Zusätzlich gibt es Prüfungen im echten Browser (Ausfall des Internets, Neuladen ohne Internet, Wechsel der Ansichten). Sie brauchen das Werkzeug Playwright, das bewusst nicht zum Projekt gehört: zuerst `npm start`, dann in einem zweiten Fenster `node test/browser/anzeige.mjs`.
+Zusätzlich gibt es Prüfungen im echten Browser (Ausfall des Internets, Neuladen ohne Internet, Wechsel der Ansichten). Sie brauchen das Werkzeug Playwright, das bewusst nicht zum Projekt gehört: zuerst `npm start`, dann in einem zweiten Fenster `npm run test:browser`. Das startet drei Dateien gleichzeitig (Begrüssung und Ausfälle, News und Agenda, Solar) und dauert knapp eine Minute.
 
 ## Dokumente
 
@@ -59,6 +60,9 @@ Zusätzlich gibt es Prüfungen im echten Browser (Ausfall des Internets, Neulade
 | `src/aufgaben.js` | Zeitgesteuerte Abrufe: Kalender, News, Bilder, Aufräumen, Warnungen |
 | `src/lib/kalender.js` | Liest den Kalender (ICS) und wendet die Regeln für Besuche an |
 | `src/lib/news.js` | Die eine Funktion für News: Feed oder Auslesen der Startseite. Dazu das Auslesen der Agenda von der Startseite |
+| `src/lib/solarweb.js` | Liest die Werte der Solaranlage von Fronius Solar.web |
+| `src/lib/sonne.js` | Sonnenaufgang und Sonnenuntergang in Beromünster, für die Solar-Seite |
+| `public/bild/haus-solar.png` | Zeichnung des Wallimann-Hauses mit der Solaranlage, aus dem 3D-Modell der Vorschau der neuen Wallimann-Website |
 | `public/schrift/` | Schriften. Besley und Inter (wie michelnews.ch) sowie Nunito, Figtree und Architects Daughter, alle unter der SIL Open Font License |
 | `src/lib/zeit.js` | Zeitlogik in der Zeitzone Europe/Zurich |
 | `src/einstellungen.js` | Standardwerte aller Einstellungen |
@@ -85,11 +89,13 @@ Zusätzlich gibt es Prüfungen im echten Browser (Ausfall des Internets, Neulade
 
 **Zwei Schlüssel, zwei Bildschirme.** Mit dem Schlüssel `ANZEIGE_SCHLUESSEL` bekommt der Fernseher am Empfang alles, auch die Begrüssung. Mit dem freiwilligen zweiten Schlüssel `ANZEIGE_SCHLUESSEL_EXTERN` gibt der Server nur News und Agenda heraus. Die Besuche werden für diese Anfrage gar nicht erst aus der Datenbank gelesen. Lokal: `http://localhost:8787/anzeige/#k=beispiel-schluessel-extern-lokal`.
 
+**Solarstrom über den Präsentations-Link von Fronius Solar.web.** Fronius verbietet das Einbetten seiner Seite, und ihr Design passt nicht zum Rest. Darum liest der Server dieselben Werte wie die Präsentations-Seite, und die Anzeige zeichnet sie im Stil der Wallimann-Website. Der Link steht als Geheimnis `SOLARWEB_LINK` bei Cloudflare. Es ist keine offizielle Schnittstelle: Jeder Wert wird geprüft, bevor er erscheint, und nach 10 Minuten ohne neue Leistung entfällt die Seite. Der Ertrag in Franken wird nie gespeichert und nie gezeigt. Die Zeiten für Sonnenaufgang und Sonnenuntergang rechnet der Server selbst.
+
 **News über eine einzige Funktion.** Heute liest sie jeden Tag zu jeder vollen Stunde von 07:00 bis 20:00 die Startseite von michelnews.ch aus und holt das grösste Bild von der Artikelseite. Sobald die Adresse eines RSS-Feeds eingetragen ist, nimmt dieselbe Funktion den Feed.
 
 **Einstellungen auf der Statusseite statt im Code.** So lassen sich Zeiten, Filter und Design am iPhone ändern, ohne etwas zu veröffentlichen. Geheimnisse sind davon getrennt und stehen nur in den geschützten Einstellungen von Cloudflare.
 
-**Design 1 «Papier» als Standard.** Es übernimmt Farben, Schriften und Formen der Vorschau der neuen Wallimann-Website. Drei weitere Designs sind eingebaut und auf der Statusseite umschaltbar.
+**Design 1 «Papier» als Standard.** Es übernimmt Farben, Schriften und Formen der Vorschau der neuen Wallimann-Website. Drei weitere Designs für die Begrüssung sind eingebaut und auf der Statusseite umschaltbar. Die Solar-Seite hat immer diesen Stil.
 
 ## Kosten
 
@@ -99,11 +105,12 @@ Zusätzlich gibt es Prüfungen im echten Browser (Ausfall des Internets, Neulade
 | Cloudflare «Workers Paid», falls die Rechenzeit der Gratis-Stufe nicht reicht | USD 5 pro Monat |
 | GitHub, Outlook.com | CHF 0 |
 | Eigene Domain für Warn-E-Mails (freiwillig) | grob CHF 10 bis 20 pro Jahr |
-| Solardaten über Fronius Solar.web | offen |
+| Fronius Solar.web Premium, nötig für den Präsentations-Link | im ersten Jahr CHF 0 (laut E-Mail zum Link), danach offen |
 
 ## Was noch nicht getestet werden konnte
 
 - Wie schnell gelöschte Termine aus dem Kalender-Link von Outlook.com verschwinden, ob Outlook.com Einladungen fremder Absender von selbst in den Kalender stellt, und ob Einladungen im Junk-Ordner landen.
 - Die Rechenzeit bei Cloudflare über längere Zeit.
 - Der Browser des Fernsehers am Empfang und die Begrüssung auf diesem Fernseher.
-- Der E-Mail-Versand und echte Solardaten.
+- Der E-Mail-Versand.
+- Die Solar-Seite auf dem Fernseher am Empfang, und die Werte von Fronius über mehrere Tage.

@@ -136,9 +136,17 @@
       zeile(t, ['Agenda zuletzt geladen', agendaText],
         [null, !s.agenda.an ? '' : (s.agenda.fehler ? 'schlecht' : (s.agenda.eintraege.length ? 'gut' : ''))]);
     }
-    var solarText = { aus: 'ausgeschaltet', beispiel: 'Beispieldaten', empfang: 'Zusatzgerät' }[s.solar.quelle] || s.solar.quelle;
-    zeile(t, ['Solar', solarText + (s.solar.quelle !== 'aus' ? ', zuletzt ' + vor(s.solar.letzterEmpfang) : '')],
-      [null, s.solar.quelle === 'aus' ? '' : (s.solar.werte ? 'gut' : 'schlecht')]);
+    var solarText = { aus: 'ausgeschaltet', solarweb: 'Fronius Solar.web', beispiel: 'Beispieldaten', empfang: 'Zusatzgerät' }[s.solar.quelle] || s.solar.quelle;
+    var sw = s.solar.werte;
+    if (s.solar.quelle !== 'aus') {
+      solarText += ', zuletzt ' + vor(s.solar.letzterEmpfang);
+      if (sw) {
+        solarText += ': ' + (typeof sw.leistungKw === 'number' ? sw.leistungKw.toFixed(1) + ' kW' : 'im Moment keine Leistung')
+          + (typeof sw.heuteKwh === 'number' ? ', heute ' + sw.heuteKwh.toFixed(1) + ' kWh' : '');
+      }
+    }
+    // Ausserhalb der Betriebszeit werden keine Solarwerte geholt, alte Werte sind dann in Ordnung
+    zeile(t, ['Solar', solarText], [null, s.solar.quelle === 'aus' ? '' : (sw ? 'gut' : (s.inBetrieb ? 'schlecht' : ''))]);
     zeile(t, ['Anzeige am Empfang hat zuletzt Daten geholt', vor(s.anzeige.zuletzt)],
       [null, s.anzeige.zuletzt && s.anzeige.zuletzt.vorMin <= 5 ? 'gut' : (s.inBetrieb ? 'schlecht' : '')]);
     if (s.anzeigeExtern) {

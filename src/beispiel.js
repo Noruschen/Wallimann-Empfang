@@ -3,6 +3,7 @@
 // Alle Firmen und Personen sind erfunden.
 
 import { zuerichTeile } from './lib/zeit.js';
+import { sonnenzeiten } from './lib/sonne.js';
 
 function icsZeit(ms) {
   const d = new Date(ms);
@@ -80,27 +81,29 @@ export function beispielAgenda(datum) {
   ];
 }
 
-// Erfundene Solarwerte, die dem Tagesverlauf folgen: nachts 0, mittags am höchsten.
+// Erfundene Solarwerte, die dem Tagesverlauf folgen: nachts kein Wert, mittags am höchsten,
+// dazwischen ein paar Wolken. Die Grössenordnung passt zu einer Anlage mit rund 30 kW.
+const WOLKEN = [1, 0.96, 0.9, 1, 0.97, 0.72, 0.6, 0.88, 1, 0.98, 1, 0.95, 0.78, 0.9, 1, 0.97];
+const VIERTELSTUNDE_MS = 15 * 60 * 1000;
+
 export function beispielSolar(jetzt) {
-  const t = zuerichTeile(new Date(jetzt));
-  const stunde = t.stunde + t.minute / 60;
-  const spitzeKw = 95;
-  const auf = 7.5;
-  const unter = 17.5;
-  let leistung = 0;
+  const { auf, unter } = sonnenzeiten(zuerichTeile(new Date(jetzt)));
+  const kw = (ms) => (ms <= auf || ms >= unter ? 0
+    : Math.round(21.6 * Math.sin((Math.PI * (ms - auf)) / (unter - auf)) ** 1.35 * WOLKEN[Math.floor((ms - auf) / VIERTELSTUNDE_MS) % WOLKEN.length] * 1000) / 1000);
+  const verlauf = [];
   let ertrag = 0;
-  const tagesSumme = (spitzeKw * (unter - auf) * 2) / Math.PI; // Fläche unter der Sinuskurve
-  if (stunde > auf && stunde < unter) {
-    const anteil = (stunde - auf) / (unter - auf);
-    leistung = spitzeKw * Math.sin(Math.PI * anteil);
-    ertrag = (tagesSumme * (1 - Math.cos(Math.PI * anteil))) / 2;
-  } else if (stunde >= unter) {
-    ertrag = tagesSumme;
+  for (let ms = auf + VIERTELSTUNDE_MS; ms < unter && ms <= jetzt; ms += VIERTELSTUNDE_MS) {
+    verlauf.push([ms, kw(ms)]);
+    ertrag += kw(ms) / 4;
   }
   return {
     zeit: jetzt,
-    leistungKw: Math.round(leistung * 10) / 10,
-    tagesertragKwh: Math.round(ertrag),
-    gesamtMwh: 1284,
+    leistungKw: jetzt > auf && jetzt < unter ? kw(jetzt) : null,
+    tagesertragKwh: Math.round(ertrag * 10) / 10,
+    monatKwh: 742.3,
+    jahrKwh: 24180,
+    gesamtMwh: 251.34,
+    verlauf,
+    wetter: { grad: 6, art: 'leichtbewoelkt', text: 'leicht bewölkt' },
   };
 }

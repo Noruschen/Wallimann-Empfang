@@ -8,7 +8,7 @@
   1. Jede Minute holt die Seite neue Daten vom Server (Adresse /api/anzeige).
   2. Der Server sagt, wer begrüsst wird. Die Seite zeigt eine Begrüssung nur,
      wenn sie in den letzten 2 Minuten Daten vom Server bekommen hat.
-  3. Ohne Begrüssung wechseln News und Solarstrom ab.
+  3. Ohne Begrüssung wechseln News, Agenda und Solarstrom ab.
   4. Fällt das Internet aus, laufen die zuletzt gespeicherten News weiter.
 
   Aufruf: /anzeige/#k=GEHEIMER-SCHLUESSEL
@@ -29,7 +29,7 @@
   var STANDARD = {
     dauerAnsichtSek: 12,
     dauerBesuchSek: 10,
-    solarNachArtikeln: 3,
+    solarNachArtikeln: 4,
     agendaNachArtikeln: 2,
     dauerAgendaSek: 20,
     design: 1,
@@ -39,6 +39,7 @@
 
   var WOCHENTAGE = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
   var WOCHENTAGE_KURZ = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
+  var MONATE = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
   var VERSCHIEBUNGEN = [[0, 0], [6, 4], [-6, 4], [-6, -4], [6, -4], [0, 6], [8, 0], [0, -6], [-8, 0]];
 
   // ---------- kleine Helfer ----------
@@ -152,7 +153,7 @@
     for (var k in STANDARD) { if (STANDARD.hasOwnProperty(k)) { aus[k] = e[k] !== undefined && e[k] !== null ? e[k] : STANDARD[k]; } }
     aus.dauerAnsichtSek = Math.min(15, Math.max(10, +aus.dauerAnsichtSek || 12));
     aus.dauerBesuchSek = Math.min(30, Math.max(5, +aus.dauerBesuchSek || 10));
-    aus.solarNachArtikeln = Math.max(1, +aus.solarNachArtikeln || 3);
+    aus.solarNachArtikeln = Math.max(1, +aus.solarNachArtikeln || 4);
     var nachAgenda = parseInt(aus.agendaNachArtikeln, 10);
     aus.agendaNachArtikeln = isNaN(nachAgenda) ? 2 : Math.min(10, Math.max(0, nachAgenda)); // 0: keine Agenda
     aus.dauerAgendaSek = Math.min(40, Math.max(10, +aus.dauerAgendaSek || 20));
@@ -293,23 +294,240 @@
     return h;
   }
 
-  function htmlSolar(s) {
-    var leistung = typeof s.leistungKw === 'number' ? zahl(s.leistungKw, s.leistungKw < 100 ? 1 : 0) : '';
-    var ertrag = typeof s.tagesertragKwh === 'number' ? zahl(s.tagesertragKwh, s.tagesertragKwh < 100 ? 1 : 0) : '';
-    var h = '<div class="ansicht solar">';
-    h += '<div class="sonne"></div>';
-    h += '<div class="stitel">Unser Solarstrom</div>';
-    h += '<div class="suntertitel">So viel Strom liefert unsere Anlage gerade</div>';
-    if (s.beispiel) { h += '<div class="beispiel">Beispieldaten</div>'; }
-    h += '<div class="wert eins"><div class="zahl">' + leistung + '<span>kW</span></div><div class="label">aktuelle Leistung</div></div>';
-    h += '<div class="wert zwei"><div class="zahl">' + ertrag + '<span>kWh</span></div><div class="label">heute produziert</div></div>';
-    var zusatz = [];
-    if (typeof s.gesamtMwh === 'number') { zusatz.push('Seit Inbetriebnahme: <b>' + zahl(s.gesamtMwh, 0) + ' MWh</b>'); }
-    if (typeof s.eigenverbrauchProzent === 'number') { zusatz.push('Eigenverbrauch: <b>' + zahl(s.eigenverbrauchProzent, 0) + ' %</b>'); }
-    if (typeof s.co2Tonnen === 'number') { zusatz.push('Eingespartes CO<sub>2</sub>: <b>' + zahl(s.co2Tonnen, 0) + ' t</b>'); }
-    if (zusatz.length) { h += '<div class="zusatz">' + zusatz.join(' &nbsp;·&nbsp; ') + '</div>'; }
+  // ---------- Solar-Seite ----------
+  // Gezeichnet wie die Wallimann-Website: das Haus mit der Solaranlage als Bleistiftzeichnung, die
+  // Sonne als roter Kreis auf ihrem Tagesbogen, die Zahlen in weissen Karten.
+  // Farben stehen als Attribute in den Zeichnungen (fill, stroke), nicht als Stil-Angabe: Der Schutz
+  // der Seite (Content-Security-Policy) lässt keine Stil-Angaben im HTML zu.
+
+  var HAUS_BILD = '/bild/haus-solar.png';
+  var STIFT = '#3a3937';
+  var ROT = '#d10a11';
+  var PAPIER = '#faf8f3';
+  var STUNDE_MS = 60 * 60 * 1000;
+  var LEISTUNG_MIN_KW = 0.05;          // darunter steht «0.0 kW», das sagt niemandem etwas
+
+  function uhrzeit(ms) {
+    var o = ortszeit(ms);
+    return zwei(o.getUTCHours()) + ':' + zwei(o.getUTCMinutes());
+  }
+
+  // Energie in kWh: unter 10 mit einer Stelle nach dem Punkt, sonst ganze Zahlen
+  function kwh(n) { return zahl(n, n > 0 && n < 9.95 ? 1 : 0); }
+
+  function linie(d, breite, farbe) {
+    return '<path d="' + d + '" fill="none" stroke="' + (farbe || STIFT) + '" stroke-width="' + breite + '" stroke-linecap="round" stroke-linejoin="round"/>';
+  }
+
+  // Lage der Sonne auf ihrem Tagesbogen über dem Haus, t von 0 (Aufgang) bis 1 (Untergang)
+  function sonnenbogen(t) {
+    return [156 + t * 918, 262 - Math.sin(Math.PI * t) * 154];
+  }
+
+  // Wetter als kleine Zeichnung, Mittelpunkt bei 0/0. Die Wolke deckt einen Teil der Sonne zu.
+  var WOLKE = 'M-62 40 C-94 42 -102 6 -73 -4 C-78 -38 -35 -53 -12 -33 C2 -64 53 -61 61 -25 C95 -29 106 36 65 40 Z';
+
+  function wetterZeichnung(art, nacht) {
+    var i;
+    if (!art || art === 'sonnig') { return ''; }
+    if (art === 'nebel') {
+      // Schwaden vor der unteren Hälfte: breite Striche in Papierfarbe, darauf dünne Bleistiftstriche
+      var schwaden = [[-96, 74, 8], [-70, 98, 34], [-92, 56, 60]];
+      var nebel = '';
+      for (i = 0; i < schwaden.length; i++) {
+        var z = schwaden[i];
+        nebel += linie('M' + z[0] + ' ' + z[2] + ' H' + z[1], 30, PAPIER);
+      }
+      for (i = 0; i < schwaden.length; i++) {
+        z = schwaden[i];
+        nebel += linie('M' + z[0] + ' ' + z[2] + ' H' + (z[0] + 34) + ' M' + (z[0] + 54) + ' ' + z[2] + ' H' + z[1], 6);
+      }
+      return nebel;
+    }
+    var mitNiederschlag = art !== 'leichtbewoelkt' && art !== 'bewoelkt';
+    // Leicht bewölkt: Die Wolke steht seitlich vor der Sonne. Sonst liegt sie fast ganz davor.
+    // Nachts steht sie immer seitlich, sonst wäre vom Mond nichts mehr zu sehen.
+    var seitlich = art === 'leichtbewoelkt' || nacht;
+    var lage = seitlich ? 'translate(44 34) scale(0.86)' : 'translate(14 14) scale(1.12)';
+    var h = '<g transform="' + lage + '">';
+    h += '<path d="' + WOLKE + '" fill="#ffffff" stroke="' + STIFT + '" stroke-width="6" stroke-linejoin="round"/>';
+    // Schraffur wie auf der Zeichnung des Hauses
+    var schraffur = art === 'leichtbewoelkt'
+      ? 'M30 28 L52 -2 M46 30 L68 0 M62 30 L78 8'
+      : 'M-58 28 L-34 -4 M-40 30 L-10 -12 M-22 30 L14 -20 M-4 30 L32 -20 M14 30 L48 -18 M32 30 L64 -14 M50 30 L76 -6';
+    h += linie(schraffur, 3);
+    if (mitNiederschlag) {
+      for (i = 0; i < 4; i++) {
+        var x = -48 + i * 31;
+        var tief = i % 2 ? 66 : 58;
+        var flocke = art === 'schnee' || (art === 'schneeregen' && i % 2 === 1);
+        if (flocke) {
+          h += linie('M' + (x - 9) + ' ' + tief + ' h18 M' + (x - 5) + ' ' + (tief - 8) + ' l10 16 M' + (x + 5) + ' ' + (tief - 8) + ' l-10 16', 4);
+        } else {
+          h += linie('M' + (x + 6) + ' ' + (tief - 8) + ' l-10 22', 5);
+        }
+      }
+      if (art === 'gewitter') {
+        h += '<path d="M12 30 L-14 68 L4 68 L-8 104 L34 58 L14 58 L28 30 Z" fill="' + ROT + '" stroke="' + PAPIER + '" stroke-width="5" stroke-linejoin="round"/>';
+      }
+    }
+    return h + '</g>';
+  }
+
+  // Himmel über dem Haus: Tagesbogen, Sonne oder Mond, Wetter
+  function svgHimmel(s, jetzt) {
+    var auf = s.sonne.auf, unter = s.sonne.unter;
+    var tag = jetzt >= auf && jetzt < unter;
+    var t = Math.min(1, Math.max(0, (jetzt - auf) / (unter - auf)));
+    var art = s.wetter && s.wetter.art;
+    var i, p, d = '', weg = '';
+    for (i = 0; i <= 60; i++) {
+      p = sonnenbogen(i / 60);
+      var stueck = (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1);
+      d += stueck;
+      if (tag && i / 60 <= t) { weg += stueck; }
+    }
+    var h = '<svg class="himmel" viewBox="0 0 1232 690" xmlns="http://www.w3.org/2000/svg">';
+    h += '<path d="' + d + '" fill="none" stroke="' + STIFT + '" stroke-width="5" stroke-linecap="round" stroke-dasharray="1 17" opacity="0.55"/>';
+    if (tag) {
+      p = sonnenbogen(t);
+      if (weg) {
+        h += '<path d="' + weg + 'L' + p[0].toFixed(1) + ' ' + p[1].toFixed(1) + '" fill="none" stroke="' + PAPIER + '" stroke-width="9"/>';
+        h += '<path d="' + weg + 'L' + p[0].toFixed(1) + ' ' + p[1].toFixed(1) + '" fill="none" stroke="' + ROT + '" stroke-width="8" stroke-linecap="round" stroke-dasharray="1 17"/>';
+      }
+      h += '<g transform="translate(' + p[0].toFixed(1) + ' ' + p[1].toFixed(1) + ')">';
+      h += '<circle r="104" fill="' + PAPIER + '"/>';
+      var strahlen = '';
+      // Strahl 0 zeigt nach rechts, 3 nach unten, 6 nach links, 9 nach oben
+      var verdeckt = !art || art === 'sonnig' ? 0 : art === 'leichtbewoelkt' ? 4 : 7;
+      for (i = verdeckt; i < 12; i++) {
+        var w = i * Math.PI / 6 + (i % 3 - 1) * 0.045;   // leicht unregelmässig, wie von Hand
+        var lang = i % 2 ? 92 : 100;
+        strahlen += 'M' + (Math.cos(w) * 76).toFixed(1) + ' ' + (Math.sin(w) * 76).toFixed(1) + ' L' + (Math.cos(w) * lang).toFixed(1) + ' ' + (Math.sin(w) * lang).toFixed(1);
+      }
+      h += linie(strahlen, 7, ROT) + '<circle r="60" fill="' + ROT + '"/>';
+      h += wetterZeichnung(art) + '</g>';
+    } else {
+      p = sonnenbogen(0.5);
+      h += '<g transform="translate(' + p[0] + ' ' + p[1] + ')"><circle r="80" fill="' + PAPIER + '"/>';
+      h += '<path d="M24 -56 A60 60 0 1 0 56 24 A46 46 0 1 1 24 -56 Z" fill="#ffffff" stroke="' + STIFT + '" stroke-width="6" stroke-linejoin="round"/>';
+      if (art !== 'nebel') { h += linie('M-46 16 L-30 -30 M-38 32 L-14 -36 M-24 44 L-6 4 M-8 52 L2 30', 3); }
+      h += wetterZeichnung(art, true) + '</g>';
+      var sterne = [[372, 78, 12], [486, 36, 8], [900, 34, 9], [1112, 128, 12], [262, 150, 8]];
+      for (i = 0; i < sterne.length; i++) {
+        var a = sterne[i];
+        h += linie('M' + (a[0] - a[2]) + ' ' + a[1] + ' h' + (2 * a[2]) + ' M' + a[0] + ' ' + (a[1] - a[2]) + ' v' + (2 * a[2]), 4);
+      }
+    }
+    return h + '</svg>';
+  }
+
+  // Verlauf der Leistung von Sonnenaufgang bis Sonnenuntergang, schraffiert wie die Zeichnung
+  function svgVerlauf(s, jetzt) {
+    var auf = s.sonne.auf, unter = s.sonne.unter;
+    var breit = hochkant ? 760 : 640, grund = 158;
+    var liste = [[auf, 0]];
+    var i, alle = s.verlauf || [];
+    for (i = 0; i < alle.length; i++) {
+      if (alle[i][0] > auf && alle[i][0] < unter && alle[i][0] <= jetzt) { liste.push(alle[i]); }
+    }
+    var laeuft = jetzt > auf && jetzt < unter;
+    if (laeuft && typeof s.leistungKw === 'number') { liste.push([jetzt, s.leistungKw]); }
+    if (jetzt >= unter && liste.length > 1) { liste.push([unter, 0]); }
+    if (liste.length < 2) { return ''; }
+    var spitze = 2;
+    for (i = 0; i < liste.length; i++) { spitze = Math.max(spitze, liste[i][1]); }
+    function x(ms) { return (6 + (ms - auf) / (unter - auf) * (breit - 12)).toFixed(1); }
+    function y(kw) { return (grund - kw / spitze * 102).toFixed(1); } // darüber bleibt Platz für die Beschriftung
+    var kurve = '';
+    for (i = 0; i < liste.length; i++) { kurve += (i ? 'L' : 'M') + x(liste[i][0]) + ' ' + y(liste[i][1]); }
+    var ende = liste[liste.length - 1];
+    var h = '<svg class="verlauf" viewBox="0 0 ' + breit + ' 204" xmlns="http://www.w3.org/2000/svg">';
+    h += '<defs><pattern id="schraffur" width="11" height="11" patternUnits="userSpaceOnUse" patternTransform="rotate(32)"><path d="M3 0 V11" stroke="' + ROT + '" stroke-width="3"/></pattern></defs>';
+    h += '<path d="' + kurve + 'L' + x(ende[0]) + ' ' + grund + 'L' + x(liste[0][0]) + ' ' + grund + 'Z" fill="url(#schraffur)" opacity="0.6"/>';
+    h += linie(kurve, 6, ROT);
+    // Abends leitet quer schon der Satz darüber die Kurve ein
+    if (hochkant || jetzt < unter) { h += '<text class="titel2" x="4" y="26">Verlauf heute</text>'; }
+    h += linie('M4 ' + grund + ' H' + (breit - 4), 4);
+    // Mittag als Anhaltspunkt, dazu Auf- und Untergang an den Enden
+    var o = ortszeit(auf);
+    var mittag = Date.UTC(o.getUTCFullYear(), o.getUTCMonth(), o.getUTCDate(), 12) - (ortszeit(auf).getTime() - auf);
+    h += linie('M' + x(mittag) + ' ' + (grund - 9) + ' v18', 4);
+    h += '<text x="4" y="196">' + uhrzeit(auf) + '</text>';
+    h += '<text x="' + x(mittag) + '" y="196" text-anchor="middle">12:00</text>';
+    h += '<text x="' + (breit - 4) + '" y="196" text-anchor="end">' + uhrzeit(unter) + '</text>';
+    if (laeuft && typeof s.leistungKw === 'number') {
+      h += '<circle cx="' + x(ende[0]) + '" cy="' + y(ende[1]) + '" r="13" fill="' + ROT + '" stroke="#ffffff" stroke-width="5"/>';
+    }
+    return h + '</svg>';
+  }
+
+  // Die Hauptaussage links: am Tag die aktuelle Leistung, nachts ein Satz, sonst die beste vorhandene Zahl.
+  // So steht hier nie eine Fehlermeldung.
+  function solarAussage(s, jetzt) {
+    var auf = s.sonne.auf, unter = s.sonne.unter;
+    if (typeof s.leistungKw === 'number' && s.leistungKw >= LEISTUNG_MIN_KW) {
+      return { wert: zahl(s.leistungKw, s.leistungKw < 100 ? 1 : 0), einheit: 'kW', satz: 'liefert unsere Solaranlage gerade' };
+    }
+    var heute = s.heuteKwh > 0 ? s.heuteKwh : 0;
+    if (jetzt < auf) { return { text: 'Die Sonne<br>macht Pause.', satz: 'Sonnenaufgang um ' + uhrzeit(auf) + ' Uhr' }; }
+    if (jetzt < auf + STUNDE_MS && !heute) { return { text: 'Guten Morgen,<br>Sonne.', satz: 'Gleich fliesst wieder Strom' }; }
+    if (jetzt >= unter - STUNDE_MS) {
+      return { text: 'Die Sonne<br>macht Pause.', satz: heute ? 'Das war der Solarstrom von heute' : 'Morgen geht es weiter' };
+    }
+    var o = ortszeit(jetzt);
+    if (heute) { return { wert: kwh(heute), einheit: 'kWh', satz: 'hat unser Dach heute geliefert' }; }
+    if (s.monatKwh > 0) { return { wert: kwh(s.monatKwh), einheit: 'kWh', satz: 'hat unser Dach im ' + MONATE[o.getUTCMonth()] + ' geliefert' }; }
+    return { text: 'Unser Dach<br>macht Strom.', satz: '' };
+  }
+
+  function htmlSolar(s, jetzt) {
+    var o = ortszeit(jetzt);
+    var tag = jetzt >= s.sonne.auf && jetzt < s.sonne.unter;
+    var a = solarAussage(s, jetzt);
+    var h = '<div class="ansicht solar"><div class="solarfeld">';
+    h += '<img class="haus" src="' + HAUS_BILD + '" alt="">';
+    h += '<div class="himmelfeld">' + svgHimmel(s, jetzt);
+    // Wetter: Schild neben der Sonne, auf der Seite mit mehr Platz
+    var w = s.wetter;
+    if (w && typeof w.grad === 'number') {
+      var p = sonnenbogen(tag ? (jetzt - s.sonne.auf) / (s.sonne.unter - s.sonne.auf) : 0.5);
+      var wort = !tag && w.art === 'sonnig' ? 'klar' : w.text; // nachts scheint keine Sonne
+      h += '<div class="schild ' + (p[0] < 640 ? 'rechts' : 'links') + '" data-x="' + Math.round(p[0]) + '" data-y="' + Math.round(p[1]) + '">'
+        + zahl(w.grad, 0) + ' °C' + (wort ? ', ' + text(wort) : '') + '</div>';
+    }
     h += '</div>';
-    return h;
+    h += '<div class="saussage"><div class="skicker">Strom vom eigenen Dach</div>';
+    if (a.wert) { h += '<div class="swert">' + a.wert + '<span>' + a.einheit + '</span></div>'; }
+    else { h += '<div class="stext">' + a.text + '</div>'; }
+    if (a.satz) { h += '<div class="ssatz">' + a.satz + '</div>'; }
+    h += '</div>';
+    h += svgVerlauf(s, jetzt);
+
+    var karten = [];
+    if (typeof s.heuteKwh === 'number' && (s.heuteKwh > 0 || tag)) { karten.push(['Heute', s.heuteKwh]); }
+    if (typeof s.monatKwh === 'number') { karten.push([MONATE[o.getUTCMonth()], s.monatKwh]); }
+    if (typeof s.jahrKwh === 'number') { karten.push(['Jahr ' + o.getUTCFullYear(), s.jahrKwh]); }
+    if (typeof s.gesamtKwh === 'number') { karten.push(['Seit Inbetriebnahme', s.gesamtKwh]); }
+    h += '<div class="skarten n' + karten.length + '">';
+    for (var i = 0; i < karten.length; i++) {
+      h += '<div class="skarte s' + (i + 1) + '"><div class="slabel">' + karten[i][0] + '</div><div class="szahl">' + kwh(karten[i][1]) + '<span>kWh</span></div></div>';
+    }
+    h += '</div>';
+    h += '<div class="squelle">' + (s.beispiel ? 'Beispieldaten' : 'Werte: ' + text(s.herkunft || 'eigene Solaranlage')) + '</div>';
+    return h + '</div></div>';
+  }
+
+  // Setzt das Wetterschild neben die Sonne. Die Lage steht in Einheiten der Zeichnung (1'232 breit).
+  function setzeSchild(ebene) {
+    var schild = ebene.querySelector('.schild');
+    var feld = ebene.querySelector('.himmelfeld');
+    if (!schild || !feld) { return; }
+    var f = feld.offsetWidth / 1232;
+    var x = schild.getAttribute('data-x') * f;
+    var abstand = 140 * f;
+    schild.style.top = Math.round(schild.getAttribute('data-y') * f - schild.offsetHeight / 2) + 'px';
+    schild.style.left = Math.round(schild.className.indexOf('rechts') >= 0 ? x + abstand : x - abstand + 26 * f - schild.offsetWidth) + 'px';
   }
 
   function htmlStandard() {
@@ -442,11 +660,13 @@
     div.style.backgroundSize = Math.round(b * f) + 'px ' + Math.round(h * f) + 'px';
   }
 
-  // Kopfzeile passend zur Ansicht: über News und Agenda durchsichtig, sonst weiss mit Logo
+  // Kopfzeile passend zur Ansicht: über News und Agenda durchsichtig, sonst weiss mit Logo.
+  // Die Solar-Seite ist immer im hellen Wallimann-Design, auch wenn für die Begrüssung ein anderes gewählt ist.
   function setzeRahmen(folie) {
     var k = 'rahmen';
     if (folie && folie.art === 'news') { k = 'rahmen voll vnews'; }
     if (folie && folie.art === 'agenda') { k = 'rahmen voll vagenda'; }
+    if (folie && folie.art === 'solar') { k = 'rahmen vsolar'; }
     if (el('rahmen').className !== k) { el('rahmen').className = k; }
   }
 
@@ -458,7 +678,7 @@
     // Wird eine Ansicht neu aufgebaut, bevor die Bilder der vorherigen geladen sind, zählt nur die neuste
     var lauf = ++ebenenLauf;
     neu.innerHTML = html;
-    try { passeTextAn(neu); pruefeStoerer(neu); } catch (e) { /* alter Browser: Text bleibt in Standardgrösse */ }
+    try { passeTextAn(neu); pruefeStoerer(neu); setzeSchild(neu); } catch (e) { /* alter Browser: Text bleibt in Standardgrösse */ }
 
     function einblenden() {
       if (lauf !== ebenenLauf) { return; }
@@ -466,7 +686,9 @@
       alt.className = 'ebene';
       obenA = !obenA;
       setzeRahmen(folie);
-      window.setTimeout(function () { if (alt.className === 'ebene') { alt.innerHTML = ''; } }, 1500);
+      // Die alte Ebene leeren, sobald sie ausgeblendet ist. Hat unterdessen die nächste Seite begonnen, steht
+      // deren Inhalt schon in dieser Ebene (sie wartet vielleicht noch auf ihr Bild) und muss bleiben.
+      window.setTimeout(function () { if (lauf === ebenenLauf && alt.className === 'ebene') { alt.innerHTML = ''; } }, 1500);
     }
 
     if (folie && folie.art === 'news' && folie.daten.bild) {
@@ -511,18 +733,25 @@
       if (!offen) { zeige(); }
       for (var j = 0; j < felder.length; j++) { if (folie.daten[j] && folie.daten[j].bild) { lade(felder[j], folie.daten[j].bild); } }
       window.setTimeout(zeige, 3000);
+    } else if (folie && folie.art === 'solar') {
+      // Erst einblenden, wenn die Zeichnung des Hauses da ist, spätestens nach 3 Sekunden
+      var haus = new Image();
+      var bereit = false;
+      var los = function () { if (!bereit) { bereit = true; einblenden(); } };
+      haus.onload = los;
+      haus.onerror = los;
+      window.setTimeout(los, 3000);
+      haus.src = HAUS_BILD;
     } else {
       einblenden();
     }
   }
 
   function zeigePunkte() {
+    // Punkte gibt es nur bei mehreren Besuchen gleichzeitig. Im Wechsel von News, Agenda und Solarstrom
+    // wären es über fünfzehn, das hilft niemandem.
     var h = '';
-    if (modus === 'inhalt' && folien.length > 1) {
-      for (var i = 0; i < folien.length; i++) {
-        h += '<span class="punkt' + (folien[i].art === 'solar' ? ' solar' : '') + (i === position ? ' aktiv' : '') + '"></span>';
-      }
-    } else if (modus === 'begruessung' && folien.length > 1) {
+    if (modus === 'begruessung' && folien.length > 1) {
       for (var j = 0; j < folien.length; j++) {
         h += '<span class="punkt' + (j === position ? ' aktiv' : '') + '"></span>';
       }
@@ -545,7 +774,7 @@
 
   function solarGueltig(jetzt) {
     var s = daten && daten.solar;
-    if (!s) { return null; }
+    if (!s || !s.sonne || !(s.sonne.unter > s.sonne.auf)) { return null; } // ohne Tageszeiten lässt sich die Seite nicht zeichnen
     if (demo) { return s; }
     if (typeof s.zeit !== 'number' || jetzt - s.zeit > SOLAR_MAX_ALTER_MS) { return null; }
     return s;
@@ -576,11 +805,16 @@
           kennungAgenda += '|' + alleAgenda[i].id;
         }
       }
-      // Reihenfolge: zwei News, dann die Agenda, dann wieder zwei News und so weiter
+      // Reihenfolge: zwei News, die Agenda, zwei News, der Solarstrom, zwei News, die Agenda und so weiter.
+      // Fallen Agenda und Solarstrom auf dieselbe Stelle, kommt der Solarstrom. So folgen nie zwei
+      // solche Seiten direkt aufeinander.
       for (i = 0; i < news.length; i++) {
         liste.push({ art: 'news', id: 'n' + news[i].id, daten: news[i] });
-        if (agenda.length && (i + 1) % nachAgenda === 0) { liste.push({ art: 'agenda', id: kennungAgenda, daten: agenda, heute: heute }); }
-        if (solar && (i + 1) % nach === 0) { liste.push({ art: 'solar', id: 's' + i, daten: solar }); }
+        if (solar && (i + 1) % nach === 0) {
+          liste.push({ art: 'solar', id: 's' + i, daten: solar });
+        } else if (agenda.length && (i + 1) % nachAgenda === 0) {
+          liste.push({ art: 'agenda', id: kennungAgenda, daten: agenda, heute: heute });
+        }
       }
       // Gibt es weniger News als der Abstand verlangt, kommt die Agenda einmal am Schluss
       if (agenda.length && news.length < nachAgenda) { liste.push({ art: 'agenda', id: kennungAgenda, daten: agenda, heute: heute }); }
@@ -605,13 +839,13 @@
     if (f.art === 'begruessung') { html = htmlBegruessung(f.daten); }
     else if (f.art === 'news') { html = htmlNews(f.daten); }
     else if (f.art === 'agenda') { html = htmlAgenda(f.daten, f.heute); }
-    else if (f.art === 'solar') { html = htmlSolar(f.daten); }
+    else if (f.art === 'solar') { html = htmlSolar(f.daten, serverJetzt()); }
     else { html = htmlStandard(); }
     zeigeEbene(html, f);
     zeigePunkte();
     var dauer = einstellungen().dauerAnsichtSek;
     if (f.art === 'begruessung') { dauer = einstellungen().dauerBesuchSek; }
-    if (f.art === 'agenda') { dauer = einstellungen().dauerAgendaSek; }
+    if (f.art === 'agenda' || f.art === 'solar') { dauer = einstellungen().dauerAgendaSek; } // hier gibt es mehr zu lesen
     naechsterWechsel = laufzeit() + dauer * 1000;
   }
 
@@ -657,14 +891,14 @@
     if (halt) { return; }
     if (laufzeit() < naechsterWechsel) { return; }
 
-    if (neu !== folienSchluessel) {
-      // Neue Inhalte: Liste übernehmen, an derselben Stelle weiterfahren
-      folien = plan.liste;
-      folienSchluessel = neu;
-      if (position >= folien.length) { position = -1; }
-    }
+    // Beim Wechsel immer die neuste Liste übernehmen, auch wenn dieselben Seiten darin stehen:
+    // Nur so zeigt die Solar-Seite die Werte von jetzt. An derselben Stelle geht es weiter.
+    folien = plan.liste;
+    folienSchluessel = neu;
+    if (position >= folien.length) { position = -1; }
     if (folien.length <= 1) {
-      if (position !== 0) { position = 0; zeigeFolie(); }
+      // Eine einzige Seite bleibt stehen. Nur die Solar-Seite wird neu gezeichnet, damit ihre Werte stimmen.
+      if (position !== 0 || (folien[0] && folien[0].art === 'solar')) { position = 0; zeigeFolie(); }
       else { naechsterWechsel = laufzeit() + 5000; }
       return;
     }

@@ -1,6 +1,6 @@
 # Empfangsbildschirm: Übersicht für die GL
 
-Stand: 25.11.2026
+Stand: 29.12.2026
 
 ## Was die Website kann
 
@@ -9,7 +9,7 @@ Am Empfang der Wallimann Druck AG hängt ein Fernseher im Querformat. Er zeigt e
 - **Begrüssung von Besuch:** Firma und, falls angegeben, Name des Besuchs, ab 30 Minuten vor bis 15 Minuten nach Terminbeginn. Die Termine kommen aus einem Outlook-Kalender.
 - **News:** die 10 neusten Artikel von michelnews.ch im Stil von michelnews.ch. Das Bild füllt den Bildschirm, darin stehen Überschrift, Rubrik, Ort und Datum, ohne Artikeltext und ohne Werbung.
 - **Agenda:** die nächsten vier Veranstaltungen aus der Agenda von michelnews.ch auf einer Seite, mit Bild, Datum, Titel, Rubrik und Ort. Sie erscheint nach je zwei Artikeln.
-- **Solarstrom:** aktuelle Leistung und Tagesertrag der Fronius-Anlage.
+- **Solarstrom:** aktuelle Leistung, Verlauf des Tages und Ertrag der Fronius-Anlage (heute, Monat, Jahr, seit Inbetriebnahme), dazu das Wetter. Gezeichnet im Stil der Wallimann-Website. Den Ertrag in Franken zeigt die Seite nicht.
 
 Immer sichtbar sind Datum und Uhrzeit. Das Logo von Wallimann steht bei der Begrüssung, beim Solarstrom und auf der Standardfolie. Bei News und Agenda steht stattdessen das rote M von michelnews.ch. Ausserhalb der Betriebszeiten (Montag bis Freitag, 07:00 bis 19:00) bleibt der Bildschirm schwarz, ausser bei einer Begrüssung. Der Bildschirm zeigt nie eine Fehlermeldung. Fällt eine Quelle aus, laufen die zuletzt gespeicherten News weiter.
 
@@ -40,7 +40,7 @@ Offen ist, wie bei Abwesenheit oder Austritt der Zugang gesichert wird. Für das
 | GitHub | CHF 0 |
 | Outlook.com | CHF 0 |
 | Eigene Domain für Warn-E-Mails (freiwillig) | grob CHF 10 bis 20 pro Jahr |
-| Solardaten über die Schnittstelle von Fronius Solar.web | offen. Eine Drittquelle nennt EUR 52 pro Monat, ungeprüft |
+| Fronius Solar.web Premium, nötig für die Solarwerte | im ersten Jahr CHF 0 (laut E-Mail zum Zugang), danach offen |
 | Zusatzgerät am Fernseher, falls der TV-Browser nicht reicht | offen, einmalig, nicht abgeklärt |
 
 ## Schutz
@@ -53,7 +53,7 @@ Offen ist, wie bei Abwesenheit oder Austritt der Zugang gesichert wird. Für das
 
 ## Stand
 
-Die Website ist seit dem 25.11.2026 unter `https://empfang.wallimann.workers.dev` veröffentlicht. Ohne geheimen Schlüssel und ohne Passwort gibt sie nichts heraus. Die Adresse der Website ist `https://empfang.wallimann.workers.dev`. Die Begrüssung ist noch nicht in Betrieb: Der Kalender ist seit dem 25.11.2026 angebunden und mit einer Testeinladung geprüft, der Test am Fernseher am Empfang steht noch aus. Die Solar-Ansicht ist ausgeschaltet, bis der Zugang zu den Solardaten geklärt ist. Welches Gerät die Website am Fernseher anzeigt, ist offen.
+Die Website ist seit dem 25.11.2026 unter `https://empfang.wallimann.workers.dev` veröffentlicht. Ohne geheimen Schlüssel und ohne Passwort gibt sie nichts heraus. Die Adresse der Website ist `https://empfang.wallimann.workers.dev`. Die Begrüssung ist noch nicht in Betrieb: Der Kalender ist seit dem 25.11.2026 angebunden und mit einer Testeinladung geprüft, der Test am Fernseher am Empfang steht noch aus. Die Solar-Seite ist gebaut (29.12.2026) und wird eingeschaltet, sobald Alexander Fischer die Vorschau freigibt. Welches Gerät die Website am Fernseher anzeigt, ist offen.
 
 ## Was die GL entscheiden muss
 
@@ -65,3 +65,4 @@ Die Website ist seit dem 25.11.2026 unter `https://empfang.wallimann.workers.dev
 6. Soll für Warn-E-Mails eine Domain zu Cloudflare genommen werden (grob CHF 10 bis 20 pro Jahr), oder reicht die Statusseite?
 7. Passt das Logo «wallimann medien und kommunikation» am Empfang, oder soll das Logo der Wallimann Druck AG geliefert werden?
 8. Ist es in Ordnung, dass News und Agenda mit dem roten M, den Schriften und den Farben von michelnews.ch erscheinen? Das öffentliche GitHub-Projekt enthält dafür eine kleine Bilddatei mit dem M.
+9. Soll der Zugang «Fronius Solar.web Premium» nach dem ersten Jahr verlängert werden, falls er dann etwas kostet? Ohne ihn entfällt die Solar-Seite.

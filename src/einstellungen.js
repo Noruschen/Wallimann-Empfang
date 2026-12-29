@@ -27,14 +27,16 @@ export const STANDARD = Object.freeze({
   // Agenda von michelnews.ch
   agendaNachArtikeln: 2,       // Agenda-Seite nach je so vielen Artikeln. 0 schaltet die Agenda aus
   agendaAnzahl: 4,             // so viele nächste Veranstaltungen auf einer Seite (1 bis 4)
-  dauerAgendaSek: 20,          // Sekunden für die Agenda-Seite
+  dauerAgendaSek: 20,          // Sekunden für die Agenda-Seite und die Solar-Seite
 
   // Solar
-  solarQuelle: 'aus',          // 'aus', 'beispiel' oder 'empfang' (Werte kommen von einem Zusatzgerät)
-  solarNachArtikeln: 3,        // Solar-Ansicht nach jedem dritten Artikel
+  solarQuelle: 'aus',          // 'aus', 'solarweb' (Präsentations-Link von Fronius Solar.web), 'beispiel'
+                               // oder 'empfang' (Werte kommen von einem Zusatzgerät)
+  solarNachArtikeln: 4,        // Solar-Seite nach jedem vierten Artikel. Zusammen mit der Agenda nach je
+                               // zwei Artikeln ergibt das: zwei News, Agenda, zwei News, Solarstrom
 
   // Anzeige
-  dauerAnsichtSek: 12,         // Sekunden pro News- oder Solar-Ansicht
+  dauerAnsichtSek: 12,         // Sekunden pro Artikel
   design: 1,                   // 1 Papier, 2 Rot, 3 Dunkel, 4 Sprechblase
   drehung: 0,                  // 0 quer, 90 oder 270: Fernseher hängt hochkant, die Seite dreht ihren Inhalt
   betriebTage: [1, 2, 3, 4, 5],// 1 = Montag bis 7 = Sonntag
@@ -46,7 +48,7 @@ export const STANDARD = Object.freeze({
   alarmAbsender: '',           // Absender (Adresse einer Domain, die bei Cloudflare liegt)
 });
 
-const SOLAR_QUELLEN = ['aus', 'beispiel', 'empfang'];
+const SOLAR_QUELLEN = ['aus', 'solarweb', 'beispiel', 'empfang'];
 
 function ganzzahl(wert, min, max, ersatz) {
   const n = Math.round(Number(wert));

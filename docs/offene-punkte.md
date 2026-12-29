@@ -1,6 +1,6 @@
 # Offene Punkte
 
-Stand: 26.11.2026
+Stand: 29.12.2026
 
 | Punkt | Wer ist am Zug | Was genau zu tun ist |
 |---|---|---|
@@ -13,8 +13,9 @@ Stand: 26.11.2026
 | Begrüssung einschalten | Alexander | Für den Betrieb erst nach dem erfolgreichen Test am Fernseher am Empfang, in den Einstellungen der Statusseite. Für den Test vom 25.11.2026 war sie eingeschaltet. |
 | Umstieg auf ein Firmenpostfach | IT | Später allenfalls ein Raumpostfach oder geteiltes Postfach im Firmen-Outlook anlegen. |
 | RSS-Feed von michelnews.ch | Wallimann Medien | Feed bereitstellen und die Adresse mitteilen. Alexander schickt dafür den Text aus «rss-bestellung.md». |
-| Solar-Zugang und Modell des Wechselrichters | Installateur | Fragen unten beantworten. |
-| Weg zu den Solardaten | GL | Entscheiden, sobald die Antworten und Preise vorliegen. |
+| Solar-Seite freigeben | Alexander | Gebaut am 29.12.2026 mit den Werten vom Präsentations-Link von Fronius Solar.web. Vorschau ansehen und freigeben. Danach wird sie veröffentlicht und eingeschaltet. |
+| Fronius Solar.web Premium nach dem ersten Jahr | GL | Laut der E-Mail zum Link ist der Zugang ein Jahr gratis. Vor dem Ablauf klären, was er danach kostet, und entscheiden. Ohne ihn entfällt die Solar-Seite. |
+| Wartung bei Fronius | nur zur Kenntnis | Fronius hat für den 31.12.2026 bis 05.01.2027 Einschränkungen angekündigt. Fallen die Werte aus, lässt der Bildschirm die Solar-Seite weg, und sie kommt danach von selbst zurück. |
 | Vorläufige Testwerte für Schlüssel und Passwort | erledigt | Alexander hat am 25.11.2026 eigene Werte eingetragen. |
 | Automatische Veröffentlichung von GitHub aus | Alexander mit Claude | GitHub und Cloudflare verbinden (am grossen Bildschirm). Bis dahin spielt Claude Änderungen über den Cloudflare-Konnektor ein, und die Website holt ihre Dateien für den Browser aus dem öffentlichen GitHub-Projekt. |
 | Abspielgerät am Fernseher | Alexander | Marke und Modell des Fernsehers klären, die Testseite am Fernseher öffnen und den Code an Claude melden. Entscheid: Smart-TV oder Zusatzgerät. |
@@ -27,12 +28,11 @@ Stand: 26.11.2026
 
 ## Fragen an den Installateur der Solaranlage
 
+Nur nötig, falls der Weg über Fronius Solar.web wegfällt und ein Zusatzgerät im Firmennetz die Werte holen muss:
+
 1. Welches Modell hat der Wechselrichter (Symo oder GEN24)?
 2. Welche IP-Adresse hat er im Firmennetz?
 3. Ist die lokale Schnittstelle «Solar API» eingeschaltet, und wer darf sie einschalten?
-4. Ist die Anlage in Fronius Solar.web registriert, und unter welchem Konto?
-5. Ist Solar.web Premium vorhanden?
-6. Was kostet die Solar.web Query API?
 
 ## Was nicht getestet werden konnte
 
@@ -43,4 +43,4 @@ Stand: 26.11.2026
 - Die neue Gestaltung von News und Agenda auf dem Fernseher am Empfang. Geprüft ist sie im Browser Chromium, quer und hochkant. Der unscharfe Hintergrund braucht eine Funktion, die sehr alte TV-Browser nicht kennen. Dort sollte der Hintergrund scharf und abgedunkelt erscheinen, getestet ist das nicht.
 - Der Browser des Fernsehers am Empfang.
 - Der E-Mail-Versand.
-- Echte Solardaten.
+- Die Solar-Seite auf dem Fernseher am Empfang, und die Werte von Fronius über mehrere Tage.

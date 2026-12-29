@@ -15,6 +15,7 @@
 //                       anderen Ort. Er bekommt nur News und Agenda, nie Besuche und nie Solarwerte
 //   STATUS_PASSWORT     Passwort der Statusseite
 //   KALENDER_URL        geheimer ICS-Link des Outlook.com-Kalenders
+//   SOLARWEB_LINK       geheimer Präsentations-Link von Fronius Solar.web («PublicDisplay»)
 //   SOLAR_SCHLUESSEL    Schlüssel für ein Zusatzgerät, das Solarwerte schickt (freiwillig)
 
 import { pruefeEinstellungen, fuerZeitlogik } from './einstellungen.js';
@@ -29,6 +30,7 @@ import {
 import { mailEingerichtet } from './mail.js';
 import { BEISPIEL_NEWS, BEISPIEL_VORLAUF_MIN, BEISPIEL_NACHLAUF_MIN, beispielAgenda } from './beispiel.js';
 import { formatZeit, formatDatum, inBetriebszeit } from './lib/zeit.js';
+import { leseSolarwebLink } from './lib/solarweb.js';
 import * as speicher from './speicher.js';
 
 const COOKIE = 'empfang_sitzung';
@@ -184,7 +186,7 @@ async function solarEmpfang(request, env) {
   try { roh = await request.json(); } catch { roh = null; }
   const werte = pruefeSolarWerte(roh, Date.now());
   if (!werte) return json({ ok: false, fehler: 'Ungültige Werte' }, 400);
-  await speicher.setzeZustand(env.DB, { solar: werte });
+  await speicher.setzeZustand(env.DB, { solar: { ...werte, quelle: 'empfang' } });
   return json({ ok: true });
 }
 
@@ -252,6 +254,13 @@ function alter(ms, jetzt) {
   return typeof ms === 'number' ? { zeit: ms, text: `${formatDatum(new Date(ms))}, ${formatZeit(new Date(ms))}`, vorMin: Math.floor((jetzt - ms) / 60000) } : null;
 }
 
+// Was stimmt bei Fronius Solar.web nicht? Der Link selbst steht nie in der Meldung.
+function solarwebStoerung(env, solar) {
+  if (!env.SOLARWEB_LINK) return 'Der Präsentations-Link von Fronius Solar.web ist noch nicht eingetragen (SOLARWEB_LINK bei Cloudflare).';
+  if (!leseSolarwebLink(env.SOLARWEB_LINK)) return 'Der eingetragene Link (SOLARWEB_LINK) ist kein Präsentations-Link von Fronius Solar.web. Er beginnt mit https://www.solarweb.com/PublicDisplay?token= und endet mit einer langen Kennung.';
+  return solar && solar.quelle === 'solarweb' && solar.fehler ? solar.fehler : null;
+}
+
 async function statusDaten(env) {
   const jetzt = Date.now();
   await beispielTakt(env, jetzt);
@@ -269,6 +278,7 @@ async function statusDaten(env) {
   const k = zustand.kalender || {};
   const n = zustand.news || {};
   const stoerungen = pruefeAlarme({ jetzt, e, zustand, beispiel });
+  const inBetrieb = inBetriebszeit(new Date(jetzt), fuerZeitlogik(e));
   const hinweise = [];
   if (beispiel) hinweise.push('Testversion mit Beispieldaten: Besuche, News und Solarwerte sind erfunden.');
   if (!beispiel && !k.eingerichtet) hinweise.push('Der Kalender-Link ist noch nicht eingetragen. Es gibt keine Begrüssungen.');
@@ -286,7 +296,10 @@ async function statusDaten(env) {
   if (!beispiel && e.agendaNachArtikeln > 0 && ag.fehler) hinweise.push('Agenda: ' + ag.fehler + ' Die zuletzt gespeicherten Einträge laufen weiter, solange sie nicht vorbei sind.');
   if (e.solarQuelle === 'aus') hinweise.push('Die Solar-Ansicht ist ausgeschaltet.');
   if (e.solarQuelle === 'beispiel') hinweise.push('Die Solar-Ansicht zeigt Beispieldaten.');
-  if (e.solarQuelle !== 'aus' && !solarFuerAnzeige(zustand.solar, jetzt, e)) {
+  const solarwebFehler = e.solarQuelle === 'solarweb' ? solarwebStoerung(env, zustand.solar) : null;
+  if (solarwebFehler) hinweise.push('Solar: ' + solarwebFehler);
+  // Ausserhalb der Betriebszeit holt die Website keine Solarwerte, dann ist das kein Hinweis wert
+  if (e.solarQuelle !== 'aus' && inBetrieb && !solarFuerAnzeige(zustand.solar, jetzt, e)) {
     hinweise.push('Es gibt keine aktuellen Solarwerte (älter als 10 Minuten oder noch keine). Die Solar-Ansicht wird ausgelassen.');
   }
   if (!mailEingerichtet(env, e)) hinweise.push('Warnungen per E-Mail sind noch nicht eingerichtet. Störungen stehen nur hier.');
@@ -297,7 +310,7 @@ async function statusDaten(env) {
     zeit: `${formatDatum(new Date(jetzt))}, ${formatZeit(new Date(jetzt))}`,
     beispiel,
     version: version(env),
-    inBetrieb: inBetriebszeit(new Date(jetzt), fuerZeitlogik(e)),
+    inBetrieb,
     kalender: {
       eingerichtet: beispiel || Boolean(k.eingerichtet),
       letzterErfolg: alter(k.letzterErfolg, jetzt),
@@ -390,7 +403,7 @@ export default {
       if (pfad.startsWith('/api/')) return json({ ok: false, fehler: 'Nicht gefunden' }, 404);
       // Kurze Adressen zum Eintippen am Fernseher. Beide Ziele enthalten keine Besuchsdaten.
       if (pfad === '/') return new Response(null, { status: 302, headers: { Location: '/test/', ...KOPF } });
-      if (pfad === '/vorschau') return new Response(null, { status: 302, headers: { Location: '/anzeige/?demo=news', ...KOPF } });
+      if (pfad === '/vorschau') return new Response(null, { status: 302, headers: { Location: '/anzeige/?demo=alles', ...KOPF } });
     } catch (fehler) {
       // Nie Einzelheiten nach aussen geben
       console.log('Fehler bei', pfad, fehler && fehler.name);
